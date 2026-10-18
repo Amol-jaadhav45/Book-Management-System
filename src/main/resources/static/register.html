@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>✍️ Register — BookStore</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: var(--space-lg) var(--space-lg) var(--space-3xl);
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: 520px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-xl);
+            padding: var(--space-2xl);
+            box-shadow: var(--shadow-lg);
+            animation: fadeInUp .5s ease both;
+        }
+
+        .auth-header {
+            text-align: center;
+            margin-bottom: var(--space-2xl);
+        }
+
+        .auth-logo {
+            font-size: 3rem;
+            margin-bottom: var(--space-sm);
+        }
+
+        .auth-title {
+            font-family: var(--font-display);
+            font-size: 1.8rem;
+            margin-bottom: 4px;
+        }
+
+        .auth-sub {
+            color: var(--text-muted);
+            font-size: .9rem;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--space-md);
+        }
+
+        .progress-bar {
+            height: 4px;
+            background: var(--border-light);
+            border-radius: var(--radius-full);
+            margin-bottom: var(--space-xl);
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--grad-primary);
+            border-radius: var(--radius-full);
+            width: 0%;
+            transition: width .4s ease;
+        }
+
+        .strength-text {
+            font-size: .75rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .bg-decor {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            z-index: -1;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bg-decor">
+        <div
+            style="width:500px;height:500px;background:radial-gradient(circle,rgba(124,58,237,.12) 0%,transparent 70%);top:-100px;right:-100px">
+        </div>
+    </div>
+
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-logo">📚</div>
+            <h1 class="auth-title">Create Account</h1>
+            <p class="auth-sub">Join thousands of book lovers today!</p>
+        </div>
+
+        <div class="progress-bar">
+            <div class="progress-fill" id="form-progress"></div>
+        </div>
+
+        <div id="success-msg"
+            style="display:none;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);color:var(--accent);padding:12px 16px;border-radius:var(--radius-md);margin-bottom:var(--space-lg);font-size:.9rem">
+            ✅ Account created! Redirecting to login...
+        </div>
+        <div id="error-msg"
+            style="display:none;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:var(--danger);padding:12px 16px;border-radius:var(--radius-md);margin-bottom:var(--space-lg);font-size:.9rem">
+        </div>
+
+        <form id="register-form" onsubmit="handleRegister(event)">
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="firstName">First Name</label>
+                    <input type="text" id="firstName" class="form-input" placeholder="Rahul" required
+                        oninput="updateProgress()" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="lastName">Last Name</label>
+                    <input type="text" id="lastName" class="form-input" placeholder="Kumar" required
+                        oninput="updateProgress()" />
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="reg-email">Email Address</label>
+                <input type="email" id="reg-email" class="form-input" placeholder="rahul@example.com" required
+                    oninput="updateProgress()" />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="phone">Phone Number</label>
+                <input type="tel" id="phone" class="form-input" placeholder="+91-9876543210"
+                    oninput="updateProgress()" />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="reg-password">Password</label>
+                <div style="position:relative">
+                    <input type="password" id="reg-password" class="form-input" placeholder="Min 8 characters" required
+                        minlength="8" oninput="checkStrength(this.value); updateProgress()" />
+                    <button type="button" onclick="togglePwd('reg-password', this)"
+                        style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer">👁</button>
+                </div>
+                <div class="strength-text" id="strength-text"></div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="confirm-password">Confirm Password</label>
+                <input type="password" id="confirm-password" class="form-input" placeholder="Re-enter password" required
+                    oninput="updateProgress()" />
+            </div>
+
+            <div
+                style="display:flex;align-items:flex-start;gap:var(--space-sm);margin-bottom:var(--space-xl);font-size:.85rem;color:var(--text-muted)">
+                <input type="checkbox" id="terms" required style="margin-top:2px;accent-color:var(--primary)" />
+                <label for="terms">I agree to the <a href="#" style="color:var(--primary-light)">Terms of Service</a>
+                    and <a href="#" style="color:var(--primary-light)">Privacy Policy</a></label>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:14px"
+                id="reg-btn">
+                ✍️ Create Account
+            </button>
+        </form>
+
+        <div style="text-align:center;margin-top:var(--space-lg);font-size:.9rem;color:var(--text-muted)">
+            Already have an account? <a href="/login.html" style="color:var(--primary-light);font-weight:600">Sign
+                In</a>
+        </div>
+    </div>
+
+    <div class="toast-container"></div>
+    <script src="/js/app.js"></script>
+    <script>
+        function togglePwd(id, btn) {
+            const input = document.getElementById(id);
+            input.type = input.type === 'password' ? 'text' : 'password';
+            btn.textContent = input.type === 'password' ? '👁' : '🙈';
+        }
+
+        const strengthLevels = [
+            { min: 0, text: '', color: 'var(--text-dim)' },
+            { min: 1, text: 'Weak 😟', color: 'var(--danger)' },
+            { min: 3, text: 'Fair 😐', color: 'var(--secondary)' },
+            { min: 5, text: 'Strong 💪', color: 'var(--accent)' },
+            { min: 7, text: 'Very Strong 🔒', color: '#34D399' },
+        ];
+
+        function checkStrength(pwd) {
+            let score = 0;
+            if (pwd.length >= 8) score++;
+            if (pwd.length >= 12) score++;
+            if (/[A-Z]/.test(pwd)) score++;
+            if (/[0-9]/.test(pwd)) score++;
+            if (/[^A-Za-z0-9]/.test(pwd)) score++;
+
+            const level = strengthLevels.reduce((a, b) => score >= b.min ? b : a);
+            const el = document.getElementById('strength-text');
+            el.textContent = pwd ? `Password strength: ${level.text}` : '';
+            el.style.color = level.color;
+        }
+
+        function updateProgress() {
+            const fields = ['firstName', 'lastName', 'reg-email', 'reg-password', 'confirm-password'];
+            const filled = fields.filter(id => document.getElementById(id)?.value).length;
+            document.getElementById('form-progress').style.width = `${(filled / fields.length) * 100}%`;
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const errMsg = document.getElementById('error-msg');
+            const sucMsg = document.getElementById('success-msg');
+            errMsg.style.display = 'none';
+            sucMsg.style.display = 'none';
+
+            const password = document.getElementById('reg-password').value;
+            const confirm = document.getElementById('confirm-password').value;
+
+            if (password !== confirm) {
+                errMsg.textContent = '❌ Passwords do not match!';
+                errMsg.style.display = 'block';
+                return;
+            }
+
+            const btn = document.getElementById('reg-btn');
+            btn.textContent = '⏳ Creating account...';
+            btn.disabled = true;
+
+            try {
+                await apiFetch(API.register, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        firstName: document.getElementById('firstName').value,
+                        lastName: document.getElementById('lastName').value,
+                        email: document.getElementById('reg-email').value,
+                        password,
+                        phone: document.getElementById('phone').value,
+                    })
+                });
+                sucMsg.style.display = 'block';
+                showToast('Account created! Welcome! 🎉', 'success');
+                setTimeout(() => window.location.href = '/login.html', 2000);
+            } catch (err) {
+                errMsg.textContent = `❌ ${err.message}`;
+                errMsg.style.display = 'block';
+            } finally {
+                btn.textContent = '✍️ Create Account';
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+
+</html>

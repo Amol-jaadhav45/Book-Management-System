@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>📖 Shop Books — BookStore</title>
+    <meta name="description"
+        content="Browse all books by genre, price, rating. Search and filter to find your perfect read." />
+    <link rel="stylesheet" href="/css/style.css" />
+    <style>
+        .shop-layout {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: var(--space-2xl);
+            margin-top: var(--space-2xl);
+        }
+
+        .sidebar {
+            position: sticky;
+            top: 88px;
+            height: fit-content;
+        }
+
+        .filter-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-lg);
+            padding: var(--space-xl);
+            margin-bottom: var(--space-lg);
+        }
+
+        .filter-title {
+            font-weight: 700;
+            font-size: .95rem;
+            margin-bottom: var(--space-md);
+            color: var(--text-primary);
+        }
+
+        .filter-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 0;
+            cursor: pointer;
+            color: var(--text-muted);
+            font-size: .9rem;
+            transition: var(--transition-fast);
+        }
+
+        .filter-option:hover {
+            color: var(--text-primary);
+        }
+
+        .filter-option input[type=checkbox] {
+            accent-color: var(--primary);
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .sort-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: var(--space-lg);
+            flex-wrap: wrap;
+            gap: var(--space-md);
+        }
+
+        .results-count {
+            color: var(--text-muted);
+            font-size: .9rem;
+        }
+
+        .price-range {
+            display: flex;
+            gap: var(--space-sm);
+        }
+
+        .price-input {
+            flex: 1;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            color: var(--text-primary);
+            font-size: .85rem;
+            outline: none;
+        }
+
+        .price-input:focus {
+            border-color: var(--primary);
+        }
+
+        @media(max-width:900px) {
+            .shop-layout {
+                grid-template-columns: 1fr
+            }
+
+            .sidebar {
+                position: static
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="navbar">
+        <div class="navbar-inner">
+            <a href="/" class="navbar-brand">
+                <div class="brand-icon">📚</div>Book<span>Store</span>
+            </a>
+            <div class="navbar-search">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="navbar-search" placeholder="Search books, authors..." />
+            </div>
+            <nav class="navbar-nav">
+                <a href="/" class="nav-link">🏠 Home</a>
+                <a href="/shop.html" class="nav-link active">📖 Shop</a>
+                <a href="/cart.html" class="nav-link">🛒 Cart <span class="badge cart-badge">0</span></a>
+                <a href="/wishlist.html" class="nav-link">♡ Wishlist <span class="badge wishlist-badge">0</span></a>
+                <a href="/login.html" class="nav-link" id="nav-login">🔐 Login</a>
+                <div class="nav-link" id="nav-user" style="display:none">👤 <span id="nav-user-name">User</span></div>
+            </nav>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <div style="padding-top:68px; background:var(--bg-secondary); border-bottom:1px solid var(--border-light);">
+        <div class="container" style="padding-top:var(--space-2xl);padding-bottom:var(--space-xl)">
+            <h1 style="font-family:var(--font-display);font-size:2rem;margin-bottom:8px">📖 Browse Books</h1>
+            <p style="color:var(--text-muted)" id="page-subtitle">Discover your next favourite book</p>
+        </div>
+    </div>
+
+    <div class="container" style="padding-bottom:var(--space-3xl)">
+        <div class="shop-layout">
+
+            <!-- ─── SIDEBAR FILTERS ──────────────────────── -->
+            <aside class="sidebar">
+
+                <!-- Genre Filter -->
+                <div class="filter-card">
+                    <div class="filter-title">📚 Genre</div>
+                    <div id="genre-filters"></div>
+                </div>
+
+                <!-- Price Range -->
+                <div class="filter-card">
+                    <div class="filter-title">💰 Price Range</div>
+                    <div class="price-range" style="margin-bottom:var(--space-sm)">
+                        <input type="number" class="price-input" id="min-price" placeholder="Min ₹" min="0" />
+                        <input type="number" class="price-input" id="max-price" placeholder="Max ₹" max="10000" />
+                    </div>
+                    <button class="btn btn-outline btn-sm" style="width:100%"
+                        onclick="applyPriceFilter()">Apply</button>
+                </div>
+
+                <!-- Rating Filter -->
+                <div class="filter-card">
+                    <div class="filter-title">⭐ Min Rating</div>
+                    <div id="rating-filters">
+                        <div class="filter-option"><input type="radio" name="rating" value="" checked
+                                onchange="applyRatingFilter(this)"> All Ratings</div>
+                        <div class="filter-option"><input type="radio" name="rating" value="4"
+                                onchange="applyRatingFilter(this)"> ★★★★ & above</div>
+                        <div class="filter-option"><input type="radio" name="rating" value="3"
+                                onchange="applyRatingFilter(this)"> ★★★ & above</div>
+                    </div>
+                </div>
+
+                <!-- Availability -->
+                <div class="filter-card">
+                    <div class="filter-title">📦 Availability</div>
+                    <div class="filter-option"><input type="checkbox" id="in-stock" onchange="loadBooks()"> In Stock
+                        Only</div>
+                    <div class="filter-option"><input type="checkbox" id="on-sale" onchange="loadBooks()"> On Sale</div>
+                </div>
+
+                <button class="btn btn-ghost" style="width:100%;justify-content:center" onclick="clearFilters()">✕ Clear
+                    All Filters</button>
+            </aside>
+
+            <!-- ─── MAIN CONTENT ─────────────────────────── -->
+            <main>
+                <!-- Sort Bar -->
+                <div class="sort-bar">
+                    <span class="results-count" id="results-count">Loading books...</span>
+                    <div style="display:flex;align-items:center;gap:var(--space-md)">
+                        <label style="font-size:.85rem;color:var(--text-muted)">Sort by:</label>
+                        <select class="form-input" id="sort-select" style="width:auto;padding:8px 36px 8px 12px"
+                            onchange="loadBooks()">
+                            <option value="bestseller">Bestseller</option>
+                            <option value="rating">Top Rated</option>
+                            <option value="newest">Newest</option>
+                            <option value="price_asc">Price: Low to High</option>
+                            <option value="price_desc">Price: High to Low</option>
+                            <option value="title">Title A-Z</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Books Grid -->
+                <div class="books-grid" id="books-grid"></div>
+
+                <!-- Pagination -->
+                <div class="pagination" id="pagination"></div>
+            </main>
+
+        </div>
+    </div>
+
+    <footer class="footer" style="margin-top:0">
+        <div class="container">
+            <div class="footer-bottom">
+                <span>© 2024 BookStore. All rights reserved.</span>
+            </div>
+        </div>
+    </footer>
+
+    <div class="toast-container"></div>
+    <script src="/js/app.js"></script>
+    <script>
+        let currentPage = 0, totalPages = 0;
+        let activeGenre = null, activeMinPrice = null, activeMaxPrice = null, activeMinRating = null;
+        const PAGE_SIZE = 12;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Parse URL params
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('q')) {
+                document.getElementById('navbar-search').value = params.get('q');
+            }
+            if (params.get('genre')) activeGenre = params.get('genre');
+            if (params.get('sort')) {
+                const sel = document.getElementById('sort-select');
+                if (sel) sel.value = params.get('sort');
+            }
+            loadGenreFilters();
+            loadBooks();
+        });
+
+        async function loadGenreFilters() {
+            try {
+                const genres = await apiFetch(API.genres);
+                const container = document.getElementById('genre-filters');
+                const genreEmojis = { Fiction: '📖', 'Self-Help': '🧠', Fantasy: '🧙', Finance: '💰', Classic: '📜', Business: '💼' };
+                container.innerHTML = `
+      <div class="filter-option">
+        <input type="radio" name="genre" value="" ${!activeGenre ? 'checked' : ''} onchange="filterGenre('')"> All Genres
+      </div>
+      ${genres.map(g => `
+        <div class="filter-option">
+          <input type="radio" name="genre" value="${g}" ${activeGenre === g ? 'checked' : ''} onchange="filterGenre('${g}')">
+          ${genreEmojis[g] || '📚'} ${g}
+        </div>
+      `).join('')}
+    `;
+            } catch { }
+        }
+
+        function filterGenre(genre) {
+            activeGenre = genre || null;
+            currentPage = 0;
+            loadBooks();
+        }
+
+        function applyPriceFilter() {
+            activeMinPrice = document.getElementById('min-price').value || null;
+            activeMaxPrice = document.getElementById('max-price').value || null;
+            currentPage = 0;
+            loadBooks();
+        }
+
+        function applyRatingFilter(el) {
+            activeMinRating = el.value || null;
+            currentPage = 0;
+            loadBooks();
+        }
+
+        function clearFilters() {
+            activeGenre = activeMinPrice = activeMaxPrice = activeMinRating = null;
+            document.querySelectorAll('input[type=radio]').forEach(r => r.value === '' && (r.checked = true));
+            document.getElementById('min-price').value = '';
+            document.getElementById('max-price').value = '';
+            document.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false);
+            currentPage = 0;
+            loadBooks();
+        }
+
+        async function loadBooks() {
+            const grid = document.getElementById('books-grid');
+            const sort = document.getElementById('sort-select').value;
+            const searchQuery = new URLSearchParams(window.location.search).get('q');
+
+            renderSkeletons(grid, PAGE_SIZE);
+
+            try {
+                let data;
+                if (searchQuery) {
+                    data = await apiFetch(`${API.search}?q=${encodeURIComponent(searchQuery)}&page=${currentPage}&size=${PAGE_SIZE}`);
+                    document.getElementById('page-subtitle').textContent = `Results for "${searchQuery}"`;
+                } else if (activeGenre || activeMinPrice || activeMaxPrice || activeMinRating) {
+                    const params = new URLSearchParams({ page: currentPage, size: PAGE_SIZE, sort });
+                    if (activeGenre) params.set('genre', activeGenre);
+                    if (activeMinPrice) params.set('minPrice', activeMinPrice);
+                    if (activeMaxPrice) params.set('maxPrice', activeMaxPrice);
+                    if (activeMinRating) params.set('minRating', activeMinRating);
+                    data = await apiFetch(`${API.filter}?${params}`);
+                } else {
+                    data = await apiFetch(`${API.books}?page=${currentPage}&size=${PAGE_SIZE}&sort=${sort}`);
+                }
+
+                const books = data.books || [];
+                totalPages = data.totalPages || 0;
+                const total = data.totalElements || 0;
+
+                document.getElementById('results-count').textContent = `${total.toLocaleString()} book${total !== 1 ? 's' : ''} found`;
+
+                if (books.length === 0) {
+                    grid.innerHTML = `
+        <div style="grid-column:1/-1;text-align:center;padding:var(--space-3xl);color:var(--text-muted)">
+          <div style="font-size:4rem;margin-bottom:var(--space-lg)">📭</div>
+          <h3>No books found</h3>
+          <p>Try adjusting your filters or search term</p>
+          <button class="btn btn-primary" style="margin-top:var(--space-lg)" onclick="clearFilters()">Clear Filters</button>
+        </div>
+      `;
+                } else {
+                    grid.innerHTML = books.map(buildBookCard).join('');
+                }
+
+                renderPagination();
+            } catch (e) {
+                grid.innerHTML = `<p style="color:var(--danger);grid-column:1/-1">Error loading books: ${e.message}</p>`;
+            }
+        }
+
+        function renderPagination() {
+            const container = document.getElementById('pagination');
+            if (totalPages <= 1) { container.innerHTML = ''; return; }
+
+            let html = '';
+            if (currentPage > 0) html += `<button class="page-btn" onclick="changePage(${currentPage - 1})">←</button>`;
+
+            for (let i = Math.max(0, currentPage - 2); i <= Math.min(totalPages - 1, currentPage + 2); i++) {
+                html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i + 1}</button>`;
+            }
+
+            if (currentPage < totalPages - 1) html += `<button class="page-btn" onclick="changePage(${currentPage + 1})">→</button>`;
+            container.innerHTML = html;
+        }
+
+        function changePage(page) {
+            currentPage = page;
+            loadBooks();
+            window.scrollTo({ top: 200, behavior: 'smooth' });
+        }
+    </script>
+</body>
+
+</html>
