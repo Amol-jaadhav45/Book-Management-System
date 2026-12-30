@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>📦 My Orders — BookStore DBMS</title>
+  <title>📦 My Orders — BookStore</title>
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
@@ -14,7 +14,6 @@
     <nav class="navbar-nav">
       <a href="/" class="nav-link">🏠 Home</a>
       <a href="/shop.html" class="nav-link">📖 Shop</a>
-      <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
       <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
       <a href="/cart.html" class="nav-link">🛒 Cart <span class="badge cart-badge">0</span></a>
       <a href="/wishlist.html" class="nav-link">♡ Wishlist <span class="badge wishlist-badge">0</span></a>
@@ -24,8 +23,7 @@
         <div class="user-dropdown" id="user-dropdown">
           <a href="/profile.html">👤 My Profile</a>
           <a href="/orders.html">📦 My Orders</a>
-          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
-          <a href="/dbms-console.html">🗄️ DBMS Console</a>
+          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin Dashboard</a>
           <hr style="border-color:var(--border-light);margin:4px 0" />
           <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
         </div>
@@ -38,12 +36,9 @@
   <div class="container page-banner-inner">
     <div>
       <h1>📦 My Orders</h1>
-      <p>View orders placed through ACID JDBC / ODBC transactions</p>
+      <p>Track your orders and delivery status</p>
     </div>
-    <div class="engine-toggle">
-      <button id="ord-eng-java" class="active" onclick="switchOrderEngine('java')">☕ Java JDBC</button>
-      <button id="ord-eng-py" onclick="switchOrderEngine('python')">🐍 Python ODBC</button>
-    </div>
+    <a href="/shop.html" class="btn btn-outline">📖 Continue Shopping</a>
   </div>
 </div>
 
@@ -56,22 +51,13 @@
 <div class="toast-container"></div>
 <script src="/js/app.js"></script>
 <script>
-let orderEngine = 'java';
 document.addEventListener('DOMContentLoaded', loadMyOrders);
-
-function switchOrderEngine(eng) {
-  orderEngine = eng;
-  document.getElementById('ord-eng-java').classList.toggle('active', eng === 'java');
-  document.getElementById('ord-eng-py').classList.toggle('active', eng === 'python');
-  loadMyOrders();
-}
 
 async function loadMyOrders() {
   const container = document.getElementById('orders-container');
   container.innerHTML = `<div class="spinner"></div>`;
   try {
-    const url = orderEngine === 'python' ? `${API.pyOrders}/my-orders` : API.myOrders;
-    const data = await apiFetch(url);
+    const data = await apiFetch(API.myOrders);
     const orders = data.orders || [];
     if (!orders.length) {
       container.innerHTML = `
@@ -100,25 +86,46 @@ async function loadMyOrders() {
         </div>
       `).join('');
 
-      const badgeClass = status === 'DELIVERED' ? 'status-ok' : status === 'CANCELLED' ? 'status-err' : 'status-info';
+      const badgeClass = status === 'DELIVERED' ? 'status-ok' : (status === 'CANCELLED' || status === 'RETURNED') ? 'status-err' : 'status-info';
+      const steps = ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
+      const currentIdx = steps.indexOf(status === 'PENDING' ? 'CONFIRMED' : status);
+      const trackerHtml = (status === 'CANCELLED' || status === 'RETURNED')
+        ? `<div class="panel" style="padding:10px 14px;margin:var(--space-md) 0;border-color:rgba(239,68,68,0.3);font-size:.85rem;color:var(--danger)">Status: ${escapeHtml(status)} — Stock & order summary settled.</div>`
+        : `<div class="order-tracker">
+            ${steps.map((s, idx) => `
+              <div class="tracker-step ${idx <= currentIdx ? 'done' : ''}">
+                <div class="tracker-dot">${idx <= currentIdx ? '✓' : idx + 1}</div>
+                <div>${s.charAt(0) + s.slice(1).toLowerCase()}</div>
+              </div>
+            `).join('')}
+          </div>`;
+
       return `
         <div class="panel" style="margin-bottom:var(--space-lg)">
           <div class="panel-header">
             <div>
               <strong style="font-size:1.05rem">#${escapeHtml(orderNum)}</strong>
               <div style="font-size:.82rem;color:var(--text-muted)">Placed on ${formatDate(orderedAt)} • ${escapeHtml(payMethod)} (${escapeHtml(payStatus)})</div>
+              ${o.shippingAddress ? `<div style="font-size:.8rem;color:var(--text-muted);margin-top:2px">📍 ${escapeHtml(o.shippingAddress)}</div>` : ''}
             </div>
             <div style="display:flex;align-items:center;gap:var(--space-md)">
               <span class="status-pill ${badgeClass}">${escapeHtml(status)}</span>
               <strong style="font-size:1.15rem;color:var(--primary-light)">${formatPrice(totalAmt)}</strong>
             </div>
           </div>
+          ${trackerHtml}
           ${itemsHtml || `<div style="color:var(--text-muted);font-size:.88rem">${o.line_items || 0} line item(s) • ${o.total_units || 0} unit(s)</div>`}
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:var(--space-md);flex-wrap:wrap;gap:var(--space-sm)">
-            <span class="tag">Source: ${escapeHtml(data.source || 'JAVA_JDBC')}</span>
-            ${status !== 'CANCELLED' && status !== 'DELIVERED'
-              ? `<button class="btn btn-danger btn-sm" onclick="cancelOrder(${oid})">Cancel Order</button>`
-              : ''}
+            <span style="font-size:.82rem;color:var(--text-muted)">${o.estimatedDelivery && status !== 'DELIVERED' && status !== 'CANCELLED' ? `Estimated delivery: ${formatDate(o.estimatedDelivery)}` : ''}</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-outline btn-sm" onclick='printInvoice(${JSON.stringify(o).replace(/'/g, "&#39;")})'>📄 Invoice</button>
+              ${['PENDING','CONFIRMED','PROCESSING'].includes(status)
+                ? `<button class="btn btn-danger btn-sm" onclick="cancelOrder(${oid})">Cancel Order</button>`
+                : ''}
+              ${status === 'DELIVERED'
+                ? `<button class="btn btn-ghost btn-sm" onclick="returnOrder(${oid})">↩ Return Order</button>`
+                : ''}
+            </div>
           </div>
         </div>
       `;
@@ -136,11 +143,44 @@ async function loadMyOrders() {
 async function cancelOrder(id) {
   try {
     await apiFetch(`${API.orders}/${id}/cancel`, { method: 'PUT' });
-    showToast('Order cancelled', 'info');
+    showToast('Order cancelled & stock restored', 'info');
     loadMyOrders();
   } catch (e) {
     showToast(e.message, 'error');
   }
+}
+
+async function returnOrder(id) {
+  try {
+    await apiFetch(`${API.orders}/${id}/return`, { method: 'PUT' });
+    showToast('Return initiated & refund marked!', 'success');
+    loadMyOrders();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function printInvoice(o) {
+  const rows = (o.items || []).map(i =>
+    `<tr><td>${escapeHtml(i.title)}</td><td>${i.quantity}</td><td>${formatPrice(i.unitPrice)}</td><td>${formatPrice(i.totalPrice)}</td></tr>`
+  ).join('');
+  const win = window.open('', '_blank', 'width=720,height=640');
+  win.document.write(`
+    <html><head><title>Invoice #${escapeHtml(o.orderNumber)}</title>
+    <style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ddd;padding:8px;text-align:left}</style></head>
+    <body>
+      <h2>📚 BookStore Tax Invoice</h2>
+      <p><strong>Order #:</strong> ${escapeHtml(o.orderNumber)}<br>
+      <strong>Date:</strong> ${formatDate(o.orderedAt)}<br>
+      <strong>Status:</strong> ${escapeHtml(o.status)} (${escapeHtml(o.paymentMethod || '')})<br>
+      <strong>Shipping Address:</strong> ${escapeHtml(o.shippingAddress || 'N/A')}</p>
+      <table><thead><tr><th>Book</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
+      <p>Subtotal: ${formatPrice(o.subtotal)} | Shipping: ${formatPrice(o.shippingCharge)} | Tax: ${formatPrice(o.taxAmount)} | Discount: -${formatPrice(o.discountAmount)}</p>
+      <h3>Grand Total: ${formatPrice(o.totalAmount)}</h3>
+      <script>window.print();<\/script>
+    </body></html>
+  `);
+  win.document.close();
 }
 </script>
 </body>

@@ -149,7 +149,6 @@
             <nav class="navbar-nav">
                 <a href="/" class="nav-link">🏠 Home</a>
                 <a href="/shop.html" class="nav-link">📖 Shop</a>
-                <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
                 <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
                 <a href="/cart.html" class="nav-link active">🛒 Cart <span class="badge cart-badge">0</span></a>
                 <a href="/wishlist.html" class="nav-link">♡ Wishlist <span class="badge wishlist-badge">0</span></a>
@@ -159,8 +158,7 @@
                     <div class="user-dropdown" id="user-dropdown">
                         <a href="/profile.html">👤 My Profile</a>
                         <a href="/orders.html">📦 My Orders</a>
-                        <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
-                        <a href="/dbms-console.html">🗄️ DBMS Console</a>
+                        <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin Dashboard</a>
                         <hr style="border-color:var(--border-light);margin:4px 0" />
                         <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
                     </div>
@@ -182,6 +180,10 @@
             <!-- Cart Items -->
             <div>
                 <div id="cart-items-container"></div>
+                <div id="saved-later-section" style="margin-top:var(--space-2xl);display:none">
+                    <h3 style="font-family:var(--font-display);margin-bottom:var(--space-md)">🔖 Saved for Later</h3>
+                    <div id="saved-later-container"></div>
+                </div>
                 <!-- Continue Shopping -->
                 <div style="margin-top:var(--space-lg)">
                     <a href="/shop.html" class="btn btn-ghost">← Continue Shopping</a>
@@ -230,6 +232,12 @@
                         onclick="document.getElementById('coupon-input').value='BOOK50'">BOOK50</span>
                 </div>
 
+                <!-- Shipping Address -->
+                <div style="margin-bottom:var(--space-md)">
+                    <label class="form-label" for="shipping-address">Shipping Address</label>
+                    <textarea id="shipping-address" class="form-input" rows="2" placeholder="House/Flat, Street, City, Pincode"></textarea>
+                </div>
+
                 <!-- Payment Method -->
                 <div style="margin-bottom:var(--space-lg)">
                     <label class="form-label">Payment Method</label>
@@ -266,7 +274,12 @@
         async function loadCart() {
             try {
                 cartData = await apiFetch(API.cart);
+                apiFetch(API.me).then(u => {
+                    const addrEl = document.getElementById('shipping-address');
+                    if (addrEl && !addrEl.value && u.shippingAddress) addrEl.value = u.shippingAddress;
+                }).catch(() => {});
                 renderCart();
+                loadSavedForLater();
             } catch {
                 // Not logged in — show login prompt
                 document.getElementById('cart-items-container').innerHTML = `
@@ -306,19 +319,20 @@
                 return `
       <div class="cart-item" style="margin-bottom:var(--space-md)">
         <div class="cart-item-cover">
-          <img src="${item.book.coverImageUrl || ''}" alt="${item.book.title}"
-            onerror="this.src='https://via.placeholder.com/90x120/1E1E2E/7C3AED?text=📚'" />
+          <img src="${escapeHtml(item.book.coverImageUrl || '')}" alt="${escapeHtml(item.book.title)}"
+            onerror="this.src='https://via.placeholder.com/90x120/1E1E2E/7C3AED?text=Book'" />
         </div>
         <div>
-          <div style="font-size:.7rem;color:var(--primary-light);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">${item.book.genre || 'Book'}</div>
-          <div style="font-family:var(--font-display);font-size:1rem;font-weight:600;margin-bottom:4px">${item.book.title}</div>
-          <div style="font-size:.82rem;color:var(--text-muted);margin-bottom:var(--space-sm)">by ${item.book.author}</div>
-          <div style="display:flex;align-items:center;gap:var(--space-md)">
+          <div style="font-size:.7rem;color:var(--primary-light);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">${escapeHtml(item.book.genre || 'Book')}</div>
+          <div style="font-family:var(--font-display);font-size:1rem;font-weight:600;margin-bottom:4px">${escapeHtml(item.book.title)}</div>
+          <div style="font-size:.82rem;color:var(--text-muted);margin-bottom:var(--space-sm)">by ${escapeHtml(item.book.author)}</div>
+          <div style="display:flex;align-items:center;gap:var(--space-md);flex-wrap:wrap">
             <div class="qty-control">
               <button class="qty-btn" onclick="updateQty(${item.book.id}, ${item.quantity - 1})">−</button>
               <span class="qty-display">${item.quantity}</span>
               <button class="qty-btn" onclick="updateQty(${item.book.id}, ${item.quantity + 1})">+</button>
             </div>
+            <button onclick="saveForLater(${item.book.id})" style="background:none;border:none;color:var(--primary-light);cursor:pointer;font-size:.85rem">🔖 Save for Later</button>
             <button onclick="removeItem(${item.book.id})" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:.85rem">🗑 Remove</button>
           </div>
         </div>
@@ -385,6 +399,65 @@
             }
         }
 
+        async function saveForLater(bookId) {
+            try {
+                const wl = await apiFetch(API.wishlist).catch(() => ({ books: [] }));
+                const alreadySaved = (wl.books || []).some(b => b.id === bookId);
+                if (!alreadySaved) {
+                    await apiFetch(`${API.wishlistToggle}/${bookId}`, { method: 'POST' });
+                }
+                await apiFetch(`${API.cartRemove}/${bookId}`, { method: 'DELETE' });
+                cartData = await apiFetch(API.cart);
+                renderCart();
+                updateCartBadge();
+                await syncWishlistFromServer();
+                loadSavedForLater();
+                showToast('Saved for later in Wishlist 🔖', 'success');
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function moveToCart(bookId) {
+            try {
+                await apiFetch(API.cartAdd, { method: 'POST', body: JSON.stringify({ bookId, quantity: 1 }) });
+                await apiFetch(`${API.wishlistToggle}/${bookId}`, { method: 'POST' });
+                cartData = await apiFetch(API.cart);
+                renderCart();
+                updateCartBadge();
+                await syncWishlistFromServer();
+                loadSavedForLater();
+                showToast('Moved back to cart! 🛒', 'success');
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function loadSavedForLater() {
+            const sec = document.getElementById('saved-later-section');
+            const box = document.getElementById('saved-later-container');
+            if (!sec || !box) return;
+            try {
+                const data = await apiFetch(API.wishlist);
+                const saved = data.books || [];
+                if (!saved.length) { sec.style.display = 'none'; return; }
+                sec.style.display = 'block';
+                box.innerHTML = saved.map(b => `
+                  <div class="cart-item" style="margin-bottom:var(--space-sm);padding:var(--space-md)">
+                    <div class="cart-item-cover" style="width:60px;height:80px">
+                      <img src="${escapeHtml(b.coverImageUrl || '')}" alt="${escapeHtml(b.title)}"
+                        onerror="this.src='https://via.placeholder.com/60x80/1E1E2E/7C3AED?text=Book'" />
+                    </div>
+                    <div>
+                      <div style="font-weight:600">${escapeHtml(b.title)}</div>
+                      <div style="font-size:.82rem;color:var(--text-muted)">${escapeHtml(b.author)} • ${formatPrice(b.discountedPrice || b.price)}</div>
+                    </div>
+                    <button class="btn btn-outline btn-sm" onclick="moveToCart(${b.id})">🛒 Move to Cart</button>
+                  </div>
+                `).join('');
+            } catch { sec.style.display = 'none'; }
+        }
+
         async function applyCoupon() {
             const code = document.getElementById('coupon-input').value.trim().toUpperCase();
             const subtotal = cartData.totalPrice || 0;
@@ -401,7 +474,7 @@
                     showToast(res.message || 'Invalid coupon', 'error');
                 } else {
                     appliedDiscount = Number(res.discount) || 0;
-                    showToast(`${res.message} (${res.executedVia})`, 'success');
+                    showToast(res.message || 'Coupon applied!', 'success');
                 }
                 updateSummary();
             } catch (e) {
@@ -410,8 +483,14 @@
         }
 
         async function placeOrder() {
+            const addr = document.getElementById('shipping-address')?.value.trim() || '';
+            if (!addr) {
+                showToast('Please enter a delivery shipping address', 'warning');
+                document.getElementById('shipping-address')?.focus();
+                return;
+            }
             const btn = document.getElementById('checkout-btn');
-            btn.textContent = '⏳ Placing Order (ACID TX)...';
+            btn.textContent = '⏳ Placing Order...';
             btn.disabled = true;
 
             try {
@@ -419,10 +498,11 @@
                     method: 'POST',
                     body: JSON.stringify({
                         paymentMethod: document.getElementById('payment-method').value,
-                        couponCode: document.getElementById('coupon-input').value.trim() || null
+                        couponCode: document.getElementById('coupon-input').value.trim() || null,
+                        shippingAddress: addr
                     })
                 });
-                showToast(`Order placed via ${data.transactionProtocol}! #${data.orderNumber}`, 'success');
+                showToast(`Order placed successfully! #${data.orderNumber}`, 'success');
                 setTimeout(() => window.location.href = '/orders.html', 1600);
             } catch (e) {
                 showToast(e.message || 'Order failed. Please try again.', 'error');

@@ -41,7 +41,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration cfg = new CorsConfiguration();
-        cfg.setAllowedOriginPatterns(List.of("*"));
+        cfg.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
         cfg.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         cfg.setAllowedHeaders(List.of("*"));
         cfg.setAllowCredentials(true);
@@ -60,21 +60,19 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/", "/index.html", "/shop.html", "/book-detail.html",
                     "/cart.html", "/orders.html", "/wishlist.html", "/profile.html",
-                    "/login.html", "/register.html", "/admin.html", "/dbms-console.html",
-                    "/css/**", "/js/**", "/images/**", "/actuator/health"
+                    "/login.html", "/register.html", "/admin.html",
+                    "/css/**", "/js/**", "/images/**"
                 ).permitAll()
 
-                // Public Auth & Read-only Catalog / Coupons / DBMS Diagnostics & Safe Demos
+                // Public Auth, AI Assistant, Catalog & Coupons
                 .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers("/api/ai/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/books/**").permitAll()
                 .requestMatchers("/api/coupons/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/dbms/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/dbms/jdbc/reorder-alerts", "/api/dbms/jdbc/acid-savepoint-demo").permitAll()
 
                 // Admin-only endpoints
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/books/admin/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/dbms/**").hasRole("ADMIN")
 
                 // All other API endpoints require authentication
                 .anyRequest().authenticated()

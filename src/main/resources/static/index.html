@@ -26,7 +26,6 @@
     <nav class="navbar-nav">
       <a href="/" class="nav-link active">🏠 Home</a>
       <a href="/shop.html" class="nav-link">📖 Shop</a>
-      <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
       <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
       <a href="/cart.html" class="nav-link">
         🛒 Cart
@@ -42,8 +41,7 @@
         <div class="user-dropdown" id="user-dropdown">
           <a href="/profile.html">👤 My Profile</a>
           <a href="/orders.html">📦 My Orders</a>
-          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
-          <a href="/dbms-console.html">🗄️ DBMS Console</a>
+          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin Dashboard</a>
           <hr style="border-color:var(--border-light);margin:4px 0" />
           <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
         </div>
@@ -185,6 +183,20 @@
   </div>
 </section>
 
+<!-- ─── RECENTLY VIEWED (shown automatically when user browses) ─────── -->
+<section class="section" id="home-recent-section" style="background:var(--bg-secondary);display:none">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">🕒 Recently Viewed</h2>
+        <p class="section-subtitle">Books you checked out recently</p>
+        <div class="section-line"></div>
+      </div>
+    </div>
+    <div class="books-grid" id="home-recent-books"></div>
+  </div>
+</section>
+
 <!-- ─── WHY US ──────────────────────────────────────── -->
 <section class="section" style="background:var(--bg-primary);">
   <div class="container">
@@ -300,8 +312,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadNewArrivals(),
     loadGenreChips(),
     loadHeroVisual(),
+    loadHomeRecentlyViewed(),
   ]);
 });
+
+async function loadHomeRecentlyViewed() {
+  const ids = getRecentlyViewedIds().slice(0, 4);
+  if (!ids.length) return;
+  const loaded = await Promise.all(ids.map(id => apiFetch(`${API.books}/${id}`).catch(() => null)));
+  const valid = loaded.filter(Boolean);
+  if (!valid.length) return;
+  document.getElementById('home-recent-books').innerHTML = valid.map(buildBookCard).join('');
+  document.getElementById('home-recent-section').style.display = 'block';
+}
 
 async function loadFeaturedBooks() {
   const container = document.getElementById('featured-books');

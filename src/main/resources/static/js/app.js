@@ -1,15 +1,8 @@
 /**
- * BookStore DBMS - Global JavaScript API Client & UI Utilities
- * Supports both Java (JDBC) REST API (:8080) and Python (ODBC) REST API (:5000).
+ * BookStore - Global JavaScript API Client & UI Utilities
  */
 
-const PYTHON_API_BASE = window.localStorage.getItem('pythonApiBase') || 'http://localhost:5000';
-
 const API = {
-    base: '/api',
-    pythonBase: `${PYTHON_API_BASE}/api/py`,
-
-    // Java JDBC Endpoints
     books: '/api/books',
     search: '/api/books/search',
     filter: '/api/books/filter',
@@ -18,6 +11,10 @@ const API = {
     bestsellers: '/api/books/bestsellers',
     topRated: '/api/books/top-rated',
     genres: '/api/books/genres',
+    autocomplete: '/api/books/autocomplete',
+    topK: '/api/books/top-k',
+    priceRange: '/api/books/price-range',
+    deliveryCheck: '/api/books/delivery-check',
 
     cart: '/api/cart',
     cartAdd: '/api/cart/add',
@@ -38,52 +35,26 @@ const API = {
     adminBooks: '/api/admin/books',
     adminOrders: '/api/admin/orders',
 
-    dbmsJdbcStatus: '/api/dbms/jdbc/status',
-    dbmsJdbcSchema: '/api/dbms/jdbc/schema',
-    dbmsJdbcDashboard: '/api/dbms/jdbc/dashboard',
-    dbmsJdbcViews: '/api/dbms/jdbc/views',
-    dbmsJdbcRestock: '/api/dbms/jdbc/restock',
-    dbmsJdbcReorderAlerts: '/api/dbms/jdbc/reorder-alerts',
-    dbmsJdbcSavepointDemo: '/api/dbms/jdbc/acid-savepoint-demo',
-    dbmsCompare: '/api/dbms/compare',
-
     register: '/api/auth/register',
     login: '/api/auth/login',
     loginJson: '/api/auth/login-json',
+    verifyMfa: '/api/auth/verify-mfa',
+    resendMfa: '/api/auth/resend-mfa',
     logout: '/api/auth/logout',
     me: '/api/auth/me',
     profile: '/api/auth/profile',
-
-    // Python ODBC Endpoints
-    pyBooks: `${PYTHON_API_BASE}/api/py/books`,
-    pyAuthLogin: `${PYTHON_API_BASE}/api/py/auth/login`,
-    pyAuthRegister: `${PYTHON_API_BASE}/api/py/auth/register`,
-    pyCart: `${PYTHON_API_BASE}/api/py/cart`,
-    pyOrders: `${PYTHON_API_BASE}/api/py/orders`,
-    pyAnalytics: `${PYTHON_API_BASE}/api/py/analytics`,
-    pyDbmsStatus: `${PYTHON_API_BASE}/api/py/dbms/status`,
-    pyDbmsSchema: `${PYTHON_API_BASE}/api/py/dbms/schema`,
-    pyDbmsViews: `${PYTHON_API_BASE}/api/py/dbms/views`,
-    pyDbmsDashboard: `${PYTHON_API_BASE}/api/py/dbms/dashboard`,
-    pyDbmsRestock: `${PYTHON_API_BASE}/api/py/dbms/restock`,
-    pyDbmsReorderAlerts: `${PYTHON_API_BASE}/api/py/dbms/reorder-alerts`,
-    pyDbmsQuery: `${PYTHON_API_BASE}/api/py/dbms/query`,
-    pyDbmsExplain: `${PYTHON_API_BASE}/api/py/dbms/explain`,
+    mfaToggle: '/api/auth/mfa',
+    changePassword: '/api/auth/change-password',
+    aiChat: '/api/ai/chat',
 };
 
 async function apiFetch(url, options = {}) {
     try {
         const defaultHeaders = { 'Content-Type': 'application/json' };
-        const isPythonUrl = url.startsWith(PYTHON_API_BASE);
-        const pyToken = localStorage.getItem('py_jwt_token');
-        if (isPythonUrl && pyToken) {
-            defaultHeaders['Authorization'] = `Bearer ${pyToken}`;
-        }
-
         const response = await fetch(url, {
             ...options,
             headers: { ...defaultHeaders, ...options.headers },
-            credentials: isPythonUrl ? 'omit' : 'include',
+            credentials: 'include',
         });
 
         if (!response.ok) {
@@ -211,6 +182,21 @@ function buildBookCard(book) {
   `;
 }
 
+function getRecentlyViewedIds() {
+    try {
+        return JSON.parse(localStorage.getItem('recentlyViewed') || '[]');
+    } catch {
+        return [];
+    }
+}
+
+function trackRecentlyViewed(bookId) {
+    const id = Number(bookId);
+    if (!id) return;
+    const next = [id, ...getRecentlyViewedIds().filter(x => x !== id)].slice(0, 5);
+    localStorage.setItem('recentlyViewed', JSON.stringify(next));
+}
+
 function goToBook(id) {
     window.location.href = `/book-detail.html?id=${id}`;
 }
@@ -307,9 +293,19 @@ function updateWishlistBadge() {
 let currentUser = null;
 
 async function loadAuthState() {
+    const guestIds = getWishlist();
     try {
         currentUser = await apiFetch(API.me);
         updateNavForLoggedInUser();
+        if (guestIds.length > 0) {
+            const serverData = await apiFetch(API.wishlist).catch(() => ({ books: [] }));
+            const serverIds = new Set((serverData.books || []).map(b => b.id));
+            for (const gid of guestIds) {
+                if (!serverIds.has(gid)) {
+                    await apiFetch(`${API.wishlistToggle}/${gid}`, { method: 'POST' }).catch(() => {});
+                }
+            }
+        }
         await syncWishlistFromServer();
     } catch {
         currentUser = null;
@@ -344,7 +340,6 @@ function updateNavForGuest() {
 async function logout() {
     try {
         await fetch(API.logout, { method: 'POST', credentials: 'include' });
-        localStorage.removeItem('py_jwt_token');
         currentUser = null;
         showToast('Logged out successfully', 'info');
         setTimeout(() => window.location.href = '/', 800);
@@ -397,10 +392,126 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const searchInput = document.getElementById('navbar-search');
     if (searchInput) {
+        const searchWrap = searchInput.parentElement;
+        let box = searchWrap.querySelector('.autocomplete-box');
+        if (!box) {
+            box = document.createElement('div');
+            box.className = 'autocomplete-box';
+            searchWrap.appendChild(box);
+        }
+
+        let debounceTimer = null;
+        searchInput.addEventListener('input', () => {
+            clearTimeout(debounceTimer);
+            const q = searchInput.value.trim();
+            if (q.length < 2) { box.style.display = 'none'; return; }
+            debounceTimer = setTimeout(async () => {
+                try {
+                    const matches = await apiFetch(`${API.autocomplete}?prefix=${encodeURIComponent(q)}&limit=6`);
+                    if (!matches.length) { box.style.display = 'none'; return; }
+                    box.innerHTML = matches.map(b => `
+                        <div class="autocomplete-item" onclick="goToBook(${b.id})">
+                            <div>
+                                <div style="font-weight:600;font-size:.88rem">${escapeHtml(b.title)}</div>
+                                <div style="font-size:.76rem;color:var(--text-muted)">${escapeHtml(b.author)} • ${escapeHtml(b.genre || '')}</div>
+                            </div>
+                            <strong style="color:var(--primary-light);font-size:.86rem">${formatPrice(b.discountedPrice || b.price)}</strong>
+                        </div>
+                    `).join('');
+                    box.style.display = 'block';
+                } catch { box.style.display = 'none'; }
+            }, 160);
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!searchWrap.contains(e.target)) box.style.display = 'none';
+        });
+
         searchInput.addEventListener('keydown', e => {
             if (e.key === 'Enter' && searchInput.value.trim()) {
                 window.location.href = `/shop.html?q=${encodeURIComponent(searchInput.value.trim())}`;
             }
         });
     }
+
+    initAiAssistantWidget();
 });
+
+function initAiAssistantWidget() {
+    const path = window.location.pathname;
+    if (path.endsWith('/login.html') || path.endsWith('/register.html')) return;
+    if (document.getElementById('ai-assistant-root')) return;
+
+    const root = document.createElement('div');
+    root.id = 'ai-assistant-root';
+    root.innerHTML = `
+      <button class="ai-fab" onclick="toggleAiDrawer()" title="AI Book Assistant">🤖 Ask BookAI</button>
+      <div class="ai-drawer" id="ai-drawer">
+        <div class="ai-header">
+          <div>
+            <strong>🤖 BookAI Support</strong>
+            <div style="font-size:.74rem;color:var(--text-muted)">Smart book picker & store help</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="toggleAiDrawer()">✕</button>
+        </div>
+        <div class="ai-chips">
+          <button type="button" class="ai-chip" onclick="sendAiPrompt('Self-help books under 450')">📚 Under ₹450</button>
+          <button type="button" class="ai-chip" onclick="sendAiPrompt('Recommend finance books')">💰 Finance</button>
+          <button type="button" class="ai-chip" onclick="sendAiPrompt('What coupons are active?')">🎟️ Coupons</button>
+          <button type="button" class="ai-chip" onclick="sendAiPrompt('Shipping and delivery charges?')">🚀 Shipping</button>
+        </div>
+        <div class="ai-messages" id="ai-messages">
+          <div class="ai-msg ai-bot">Hi! Tell me a topic, author, or budget (e.g. "fiction under 400") and I will recommend the best matching books.</div>
+        </div>
+        <form class="ai-input-row" onsubmit="handleAiSubmit(event)">
+          <input type="text" id="ai-input" class="form-input" placeholder="Ask about books, price, coupons..." required />
+          <button type="submit" class="btn btn-primary btn-sm">Send</button>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(root);
+}
+
+function toggleAiDrawer() {
+    document.getElementById('ai-drawer')?.classList.toggle('open');
+}
+
+function handleAiSubmit(e) {
+    e.preventDefault();
+    const input = document.getElementById('ai-input');
+    const msg = input.value.trim();
+    if (!msg) return;
+    input.value = '';
+    sendAiPrompt(msg);
+}
+
+async function sendAiPrompt(text) {
+    const msgs = document.getElementById('ai-messages');
+    if (!msgs) return;
+    msgs.innerHTML += `<div class="ai-msg ai-user">${escapeHtml(text)}</div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+    try {
+        const res = await apiFetch(API.aiChat, {
+            method: 'POST',
+            body: JSON.stringify({ message: text }),
+        });
+        const booksHtml = (res.books || []).map(b => `
+          <a href="/book-detail.html?id=${b.id}" class="ai-book-mini">
+            <div>
+              <div style="font-weight:600;font-size:.82rem">${escapeHtml(b.title)}</div>
+              <div style="font-size:.74rem;color:var(--text-muted)">${escapeHtml(b.author)} • ⭐ ${(b.rating || 0).toFixed(1)}</div>
+            </div>
+            <strong style="color:var(--primary-light);font-size:.82rem">${formatPrice(b.discountedPrice || b.price)}</strong>
+          </a>
+        `).join('');
+        msgs.innerHTML += `
+          <div class="ai-msg ai-bot">
+            <div>${escapeHtml(res.reply || '').replace(/\n/g, '<br>')}</div>
+            ${booksHtml}
+          </div>
+        `;
+    } catch (err) {
+        msgs.innerHTML += `<div class="ai-msg ai-bot" style="color:var(--danger)">${escapeHtml(err.message)}</div>`;
+    }
+    msgs.scrollTop = msgs.scrollHeight;
+}

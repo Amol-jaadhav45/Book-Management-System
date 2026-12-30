@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>👤 My Profile — BookStore DBMS</title>
+  <title>👤 My Profile — BookStore</title>
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
@@ -14,7 +14,6 @@
     <nav class="navbar-nav">
       <a href="/" class="nav-link">🏠 Home</a>
       <a href="/shop.html" class="nav-link">📖 Shop</a>
-      <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
       <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
       <a href="/cart.html" class="nav-link">🛒 Cart <span class="badge cart-badge">0</span></a>
       <a href="/wishlist.html" class="nav-link">♡ Wishlist <span class="badge wishlist-badge">0</span></a>
@@ -24,8 +23,7 @@
         <div class="user-dropdown" id="user-dropdown">
           <a href="/profile.html">👤 My Profile</a>
           <a href="/orders.html">📦 My Orders</a>
-          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
-          <a href="/dbms-console.html">🗄️ DBMS Console</a>
+          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin Dashboard</a>
           <hr style="border-color:var(--border-light);margin:4px 0" />
           <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
         </div>
@@ -38,7 +36,7 @@
   <div class="container page-banner-inner">
     <div>
       <h1>👤 My Profile</h1>
-      <p>Manage your account details stored in MySQL</p>
+      <p>Manage your account details</p>
     </div>
     <a href="/orders.html" class="btn btn-outline">📦 View Orders</a>
   </div>
@@ -82,11 +80,43 @@ async function loadProfile() {
           <label class="form-label">Phone</label>
           <input type="text" id="p-phone" class="form-input" value="${escapeHtml(u.phone || '')}" />
         </div>
-        <div style="display:flex;gap:var(--space-md);flex-wrap:wrap">
+        <div class="form-group">
+          <label class="form-label">Default Shipping Address</label>
+          <textarea id="p-address" class="form-input" rows="2" placeholder="House/Flat, Street, City, Pincode">${escapeHtml(u.shippingAddress || '')}</textarea>
+        </div>
+        <div style="display:flex;gap:var(--space-md);flex-wrap:wrap;margin-bottom:var(--space-xl)">
           <button type="submit" class="btn btn-primary">💾 Save Changes</button>
           <a href="/orders.html" class="btn btn-ghost">📦 Order History</a>
           ${u.role === 'ROLE_ADMIN' ? '<a href="/admin.html" class="btn btn-secondary">⚙️ Admin Panel</a>' : ''}
         </div>
+      </form>
+      <hr style="border-color:var(--border-light);margin:var(--space-xl) 0" />
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--space-md);margin-bottom:var(--space-xl)">
+        <div>
+          <h3 class="panel-title">🛡️ 2-Step Verification (MFA)</h3>
+          <p style="font-size:.84rem;color:var(--text-muted)">Require a 6-digit OTP verification code on every login</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:var(--space-md)">
+          <span class="status-pill ${u.mfaEnabled ? 'status-ok' : 'status-warn'}" id="mfa-status-pill">${u.mfaEnabled ? 'MFA ENABLED' : 'MFA OFF'}</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="toggleMfaSetting(${!u.mfaEnabled})">
+            ${u.mfaEnabled ? 'Disable MFA' : 'Enable MFA'}
+          </button>
+        </div>
+      </div>
+      <hr style="border-color:var(--border-light);margin:var(--space-xl) 0" />
+      <h3 class="panel-title" style="margin-bottom:var(--space-md)">🔒 Change Password</h3>
+      <form onsubmit="changePassword(event)">
+        <div class="split-2">
+          <div class="form-group">
+            <label class="form-label">Current Password</label>
+            <input type="password" id="cp-old" class="form-input" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">New Password (min 8 chars)</label>
+            <input type="password" id="cp-new" class="form-input" minlength="8" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-outline">🔑 Update Password</button>
       </form>
     `;
   } catch {
@@ -108,10 +138,42 @@ async function saveProfile(e) {
         firstName: document.getElementById('p-first').value,
         lastName: document.getElementById('p-last').value,
         phone: document.getElementById('p-phone').value,
+        shippingAddress: document.getElementById('p-address').value,
       })
     });
     showToast('Profile updated!', 'success');
     loadAuthState();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  try {
+    const res = await apiFetch(API.changePassword, {
+      method: 'PUT',
+      body: JSON.stringify({
+        oldPassword: document.getElementById('cp-old').value,
+        newPassword: document.getElementById('cp-new').value,
+      })
+    });
+    showToast(res.message || 'Password updated!', 'success');
+    document.getElementById('cp-old').value = '';
+    document.getElementById('cp-new').value = '';
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function toggleMfaSetting(enabled) {
+  try {
+    const res = await apiFetch(API.mfaToggle, {
+      method: 'PUT',
+      body: JSON.stringify({ enabled })
+    });
+    showToast(res.message, 'success');
+    loadProfile();
   } catch (err) {
     showToast(err.message, 'error');
   }

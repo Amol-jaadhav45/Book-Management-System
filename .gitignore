@@ -1,35 +1,9 @@
-# Build & Runtime Outputs
-target/
-*.jar
-*.war
 *.class
-
-# Python
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.venv/
-venv/
-*.egg-info/
-
-# Environment & Secrets
-.env
-.env.local
-
-# Logs
 *.log
-*.tmp
-
-# IDEs & OS
-.vscode/
+target/
+build/
+out/
 .idea/
+.vscode/
 *.iml
-*.iws
-*.ipr
-.classpath
-.project
-.settings/
-.apt_generated/
-.factorypath
-.DS_Store
-Thumbs.db
+.env

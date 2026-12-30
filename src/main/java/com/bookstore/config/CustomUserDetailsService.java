@@ -1,7 +1,7 @@
 package com.bookstore.config;
 
+import com.bookstore.dao.UserJdbcDao;
 import com.bookstore.model.User;
-import com.bookstore.repository.UserRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -9,20 +9,20 @@ import org.springframework.stereotype.Service;
 
 /**
  * CustomUserDetailsService
- * Loads user credentials and role from MySQL for Spring Security authentication.
+ * Loads user credentials and role from MySQL via pure JDBC (UserJdbcDao).
  */
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
-    private final UserRepository userRepository;
+    private final UserJdbcDao userJdbcDao;
 
-    public CustomUserDetailsService(UserRepository userRepository) {
-        this.userRepository = userRepository;
+    public CustomUserDetailsService(UserJdbcDao userJdbcDao) {
+        this.userJdbcDao = userJdbcDao;
     }
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        User user = userRepository.findByEmail(email)
+        User user = userJdbcDao.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("No user found with email: " + email));
 
         return org.springframework.security.core.userdetails.User.builder()

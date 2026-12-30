@@ -1,6 +1,5 @@
 package com.bookstore.controller;
 
-import com.bookstore.jdbc.DbmsInspectorJdbcDao;
 import com.bookstore.model.Book;
 import com.bookstore.model.Order;
 import com.bookstore.service.BookService;
@@ -13,7 +12,7 @@ import java.util.Map;
 
 /**
  * AdminController
- * Dedicated /api/admin/** REST API protected by ROLE_ADMIN.
+ * Store inventory and customer order management endpoints (ROLE_ADMIN).
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -22,14 +21,10 @@ public class AdminController {
 
     private final BookService bookService;
     private final OrderService orderService;
-    private final DbmsInspectorJdbcDao dbmsInspectorJdbcDao;
 
-    public AdminController(BookService bookService,
-                           OrderService orderService,
-                           DbmsInspectorJdbcDao dbmsInspectorJdbcDao) {
+    public AdminController(BookService bookService, OrderService orderService) {
         this.bookService = bookService;
         this.orderService = orderService;
-        this.dbmsInspectorJdbcDao = dbmsInspectorJdbcDao;
     }
 
     @PostMapping("/books")
@@ -51,26 +46,26 @@ public class AdminController {
     @DeleteMapping("/books/{id}")
     public ResponseEntity<Map<String, String>> deleteBook(@PathVariable Long id) {
         bookService.deleteBook(id);
-        return ResponseEntity.ok(Map.of("message", "Book soft-deleted via JDBC"));
+        return ResponseEntity.ok(Map.of("message", "Book removed from catalog"));
     }
 
     @PostMapping("/books/{id}/restock")
-    public ResponseEntity<Map<String, Object>> restockBook(@PathVariable Long id,
-                                                           @RequestBody Map<String, Integer> payload) {
+    public ResponseEntity<Book> restockBook(@PathVariable Long id,
+                                          @RequestBody Map<String, Integer> payload) {
         int qty = payload.getOrDefault("quantity", 0);
-        return ResponseEntity.ok(dbmsInspectorJdbcDao.callRestockProcedure(id, qty));
+        return ResponseEntity.ok(bookService.restockBook(id, qty));
     }
 
     @GetMapping("/orders")
     public ResponseEntity<Map<String, Object>> listAllOrders() {
-        return ResponseEntity.ok(dbmsInspectorJdbcDao.queryNamedView("vw_order_details"));
+        return ResponseEntity.ok(Map.of("orders", orderService.getAllOrdersForAdmin()));
     }
 
     @PutMapping("/orders/{id}/status")
     public ResponseEntity<?> updateOrderStatus(@PathVariable Long id,
                                                @RequestBody Map<String, String> payload) {
         Order.OrderStatus status = Order.OrderStatus.valueOf(payload.get("status"));
-        Order updated = orderService.updateStatus(id, status);
-        return ResponseEntity.ok(Map.of("message", "Order status updated", "status", updated.getStatus()));
+        Order.OrderStatus updated = orderService.updateStatus(id, status);
+        return ResponseEntity.ok(Map.of("message", "Order status updated", "status", updated));
     }
 }

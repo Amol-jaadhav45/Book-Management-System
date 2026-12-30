@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>📖 Book Details — BookStore DBMS</title>
+  <title>📖 Book Details — BookStore</title>
   <link rel="stylesheet" href="/css/style.css" />
   <style>
     .detail-grid { display: grid; grid-template-columns: 360px 1fr; gap: var(--space-2xl); margin-top: var(--space-2xl); }
@@ -25,7 +25,6 @@
     <nav class="navbar-nav">
       <a href="/" class="nav-link">🏠 Home</a>
       <a href="/shop.html" class="nav-link active">📖 Shop</a>
-      <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
       <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
       <a href="/cart.html" class="nav-link">🛒 Cart <span class="badge cart-badge">0</span></a>
       <a href="/wishlist.html" class="nav-link">♡ Wishlist <span class="badge wishlist-badge">0</span></a>
@@ -35,8 +34,7 @@
         <div class="user-dropdown" id="user-dropdown">
           <a href="/profile.html">👤 My Profile</a>
           <a href="/orders.html">📦 My Orders</a>
-          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
-          <a href="/dbms-console.html">🗄️ DBMS Console</a>
+          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin Dashboard</a>
           <hr style="border-color:var(--border-light);margin:4px 0" />
           <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
         </div>
@@ -51,13 +49,32 @@
       <a href="/shop.html" style="font-size:.86rem;color:var(--primary-light)">← Back to Catalog</a>
       <h1 id="banner-title">Loading Book...</h1>
     </div>
-    <span class="status-pill status-info">Loaded via Java JDBC DAO</span>
   </div>
 </div>
 
 <div class="container" style="padding-bottom:var(--space-3xl)">
   <div id="book-detail-root">
     <div class="spinner"></div>
+  </div>
+
+  <div style="margin-top:var(--space-3xl)" id="recommendations-section" hidden>
+    <div class="section-header" style="margin-bottom:var(--space-lg)">
+      <div>
+        <h3 class="panel-title">🔗 Readers Also Enjoyed</h3>
+        <p style="font-size:.84rem;color:var(--text-muted)">Recommended books based on genre, author, and reader purchases</p>
+      </div>
+    </div>
+    <div class="books-grid" id="recommendations-grid"></div>
+  </div>
+
+  <div style="margin-top:var(--space-3xl)" id="recent-section" hidden>
+    <div class="section-header" style="margin-bottom:var(--space-lg)">
+      <div>
+        <h3 class="panel-title">🕒 Recently Viewed Books</h3>
+        <p style="font-size:.84rem;color:var(--text-muted)">Pick up right where you left off</p>
+      </div>
+    </div>
+    <div class="books-grid" id="recent-grid"></div>
   </div>
 
   <div style="margin-top:var(--space-3xl)" id="reviews-section" hidden>
@@ -108,8 +125,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('book-detail-root').innerHTML = `<div class="panel" style="margin-top:var(--space-xl)">Missing book ID. <a href="/shop.html">Browse Shop</a></div>`;
     return;
   }
+  trackRecentlyViewed(bookId);
   loadBookDetail();
   loadReviews();
+  loadRecentlyViewed();
 });
 
 async function loadBookDetail() {
@@ -147,17 +166,27 @@ async function loadBookDetail() {
             <span class="rating-count">(${(b.reviewCount || 0).toLocaleString()} reviews • ${(b.soldCount || 0).toLocaleString()} sold)</span>
           </div>
 
-          <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:var(--space-xl)">
+          <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:var(--space-xl);flex-wrap:wrap">
             <span style="font-size:2.1rem;font-weight:800;color:var(--primary-light)">${formatPrice(eff)}</span>
-            ${b.discountedPrice ? `<span class="price-original" style="font-size:1.1rem">${formatPrice(b.price)}</span><span class="price-discount">${discount}% OFF</span>` : ''}
+            ${b.discountedPrice ? `<span class="price-original" style="font-size:1.1rem">${formatPrice(b.price)}</span><span class="price-discount">${discount}% OFF</span><span class="status-pill status-ok">Save ${formatPrice(b.price - b.discountedPrice)}</span>` : ''}
           </div>
 
           <p style="color:var(--text-muted);line-height:1.8;margin-bottom:var(--space-xl)">${escapeHtml(b.description || 'No description provided.')}</p>
 
-          <div style="display:flex;gap:var(--space-md);align-items:center;flex-wrap:wrap;margin-bottom:var(--space-xl)">
+          <div style="display:flex;gap:var(--space-md);align-items:center;flex-wrap:wrap;margin-bottom:var(--space-lg)">
             <input type="number" id="buy-qty" class="form-input" value="1" min="1" max="${Math.max(1, b.stockQuantity)}" style="width:90px" />
             <button class="btn btn-primary btn-lg" onclick="addDetailToCart(${b.id})" ${b.stockQuantity <= 0 ? 'disabled' : ''}>🛒 Add to Cart</button>
+            <button class="btn btn-secondary btn-lg" onclick="buyNow(${b.id})" ${b.stockQuantity <= 0 ? 'disabled' : ''}>⚡ Buy Now</button>
             <button class="btn btn-outline" onclick="toggleWishlist(${b.id}, this)">${isInWishlist(b.id) ? '♥ Wishlisted' : '♡ Save to Wishlist'}</button>
+          </div>
+
+          <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-light);border-radius:var(--radius-md);padding:var(--space-md);margin-bottom:var(--space-lg)">
+            <div style="font-size:.82rem;font-weight:600;margin-bottom:8px">📍 Check Delivery by Pincode</div>
+            <div class="pincode-row">
+              <input type="text" id="pincode-input" class="form-input" maxlength="6" placeholder="Enter 6-digit pincode (e.g. 411001)" style="max-width:260px" />
+              <button type="button" class="btn btn-outline btn-sm" onclick="checkPincode()">Check</button>
+            </div>
+            <div id="pincode-result" style="font-size:.82rem;margin-top:8px;color:var(--text-muted)"></div>
           </div>
 
           <div class="spec-grid">
@@ -170,14 +199,80 @@ async function loadBookDetail() {
       </div>
     `;
     document.getElementById('reviews-section').hidden = false;
+    loadRecommendations();
   } catch (e) {
     root.innerHTML = `<div class="panel" style="margin-top:var(--space-xl);color:var(--danger)">Failed to load book: ${escapeHtml(e.message)}</div>`;
   }
 }
 
+async function loadRecommendations() {
+  const sec = document.getElementById('recommendations-section');
+  const grid = document.getElementById('recommendations-grid');
+  if (!sec || !grid) return;
+  try {
+    const books = await apiFetch(`${API.books}/${bookId}/recommendations?k=4`);
+    if (!books.length) return;
+    grid.innerHTML = books.map(buildBookCard).join('');
+    sec.hidden = false;
+  } catch {}
+}
+
 function addDetailToCart(id) {
   const qty = parseInt(document.getElementById('buy-qty')?.value || '1', 10);
   addToCart(id, qty);
+}
+
+async function buyNow(id) {
+  const qty = parseInt(document.getElementById('buy-qty')?.value || '1', 10);
+  try {
+    await apiFetch(API.cartAdd, {
+      method: 'POST',
+      body: JSON.stringify({ bookId: id, quantity: qty }),
+    });
+    window.location.href = '/cart.html';
+  } catch (e) {
+    if (e.message.includes('401') || e.message.toLowerCase().includes('login') || e.message.toLowerCase().includes('authentication')) {
+      showToast('Please login to buy now', 'info');
+      setTimeout(() => window.location.href = '/login.html', 900);
+    } else {
+      showToast(e.message, 'error');
+    }
+  }
+}
+
+async function checkPincode() {
+  const pin = document.getElementById('pincode-input')?.value.trim() || '';
+  const out = document.getElementById('pincode-result');
+  if (!out) return;
+  try {
+    const res = await apiFetch(`${API.deliveryCheck}?pincode=${encodeURIComponent(pin)}`);
+    out.style.color = 'var(--accent)';
+    out.textContent = `✅ ${res.deliveryType}: ${res.message}`;
+  } catch (err) {
+    out.style.color = 'var(--danger)';
+    out.textContent = `❌ ${err.message}`;
+  }
+}
+
+async function loadRecentlyViewed() {
+  const ids = getRecentlyViewedIds().filter(id => String(id) !== String(bookId)).slice(0, 4);
+  if (!ids.length) return;
+  const loaded = await Promise.all(ids.map(id => apiFetch(`${API.books}/${id}`).catch(() => null)));
+  const valid = loaded.filter(Boolean);
+  if (!valid.length) return;
+  document.getElementById('recent-grid').innerHTML = valid.map(buildBookCard).join('');
+  document.getElementById('recent-section').hidden = false;
+}
+
+async function voteHelpful(reviewId, btn) {
+  try {
+    const res = await apiFetch(`${API.books}/${bookId}/reviews/${reviewId}/helpful`, { method: 'POST' });
+    btn.textContent = `👍 Helpful (${res.helpfulCount})`;
+    btn.disabled = true;
+    showToast('Thanks for your feedback!', 'success');
+  } catch (e) {
+    showToast(e.message.includes('401') || e.message.toLowerCase().includes('auth') ? 'Please login to vote' : e.message, 'info');
+  }
 }
 
 async function loadReviews() {
@@ -197,7 +292,10 @@ async function loadReviews() {
           <span>${renderStars(r.rating)}</span>
         </div>
         <p style="color:var(--text-muted);font-size:.9rem;margin-bottom:8px">${escapeHtml(r.comment || '')}</p>
-        <div style="font-size:.78rem;color:var(--text-dim)">By ${escapeHtml(r.authorName || 'Customer')} • ${formatDate(r.createdAt)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div style="font-size:.78rem;color:var(--text-dim)">By ${escapeHtml(r.authorName || 'Customer')} • ${formatDate(r.createdAt)}</div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="voteHelpful(${r.id}, this)">👍 Helpful (${r.helpfulCount || 0})</button>
+        </div>
       </div>
     `).join('');
   } catch {}
@@ -214,7 +312,7 @@ async function submitReview(e) {
         comment: document.getElementById('rev-comment').value,
       })
     });
-    showToast('Review submitted & MySQL rating updated!', 'success');
+    showToast('Thank you! Your review has been posted.', 'success');
     document.getElementById('rev-title').value = '';
     document.getElementById('rev-comment').value = '';
     loadReviews();

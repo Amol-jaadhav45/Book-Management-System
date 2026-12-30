@@ -1,85 +1,74 @@
 package com.bookstore.service;
 
+import com.bookstore.dao.UserJdbcDao;
 import com.bookstore.model.Book;
 import com.bookstore.model.User;
-import com.bookstore.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
 
 /**
- * UserService
- * Handles user registration, profile updates, password changes, and DB-backed wishlist.
+ * UserService backed by pure JDBC (UserJdbcDao).
  */
 @Service
-@Transactional
 public class UserService {
 
-    private final UserRepository userRepository;
+    private final UserJdbcDao userJdbcDao;
     private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
-        this.userRepository = userRepository;
+    public UserService(UserJdbcDao userJdbcDao, PasswordEncoder passwordEncoder) {
+        this.userJdbcDao = userJdbcDao;
         this.passwordEncoder = passwordEncoder;
     }
 
     public User register(User user) {
-        if (userRepository.existsByEmail(user.getEmail())) {
+        if (userJdbcDao.existsByEmail(user.getEmail())) {
             throw new RuntimeException("Email already registered: " + user.getEmail());
         }
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         user.setRole("ROLE_USER");
+        user.setMfaEnabled(user.getMfaEnabled() == null || Boolean.TRUE.equals(user.getMfaEnabled()));
         user.setActive(true);
         user.setEmailVerified(true);
-        return userRepository.save(user);
+        return userJdbcDao.insert(user);
     }
 
     public Optional<User> findByEmail(String email) {
-        return userRepository.findByEmail(email);
+        return userJdbcDao.findByEmail(email);
     }
 
     public Optional<User> findById(Long id) {
-        return userRepository.findById(id);
+        return userJdbcDao.findById(id);
     }
 
     public User updateProfile(User user) {
-        return userRepository.save(user);
+        return userJdbcDao.updateProfile(user);
     }
 
     public void changePassword(Long userId, String oldPassword, String newPassword) {
-        User user = userRepository.findById(userId)
+        User user = userJdbcDao.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
             throw new RuntimeException("Current password is incorrect");
         }
-        user.setPassword(passwordEncoder.encode(newPassword));
-        userRepository.save(user);
+        userJdbcDao.updatePassword(userId, passwordEncoder.encode(newPassword));
     }
 
     public boolean toggleWishlist(Long userId, Book book) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        boolean alreadyWishlisted = user.getWishlist().stream()
-                .anyMatch(b -> b.getId().equals(book.getId()));
-        if (alreadyWishlisted) {
-            user.getWishlist().removeIf(b -> b.getId().equals(book.getId()));
-        } else {
-            user.getWishlist().add(book);
-        }
-        userRepository.save(user);
-        return !alreadyWishlisted;
+        return userJdbcDao.toggleWishlist(userId, book.getId());
     }
 
     public List<Book> getWishlist(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        return List.copyOf(user.getWishlist());
+        return userJdbcDao.getWishlist(userId);
+    }
+
+    public void setMfaEnabled(Long userId, boolean enabled) {
+        userJdbcDao.updateMfaEnabled(userId, enabled);
     }
 
     public long getTotalUsers() {
-        return userRepository.count();
+        return userJdbcDao.count();
     }
 }
