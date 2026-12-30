@@ -1,10 +1,10 @@
 package com.bookstore.service;
 
+import com.bookstore.jdbc.BookJdbcDao;
 import com.bookstore.model.Book;
 import com.bookstore.repository.BookRepository;
 import com.bookstore.repository.ReviewRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.*;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,83 +13,77 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 📚 BookService
- * Contains ALL business logic related to books.
- * Controllers call this service; service uses the repository.
- *
- * FLOW: Controller → Service → Repository → Database
+ * BookService
+ * Delegates core CRUD, search, and filtering to BookJdbcDao (explicit JDBC + PreparedStatement)
+ * and curated catalog sections to BookRepository.
  */
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class BookService {
 
     private final BookRepository bookRepository;
     private final ReviewRepository reviewRepository;
+    private final BookJdbcDao bookJdbcDao;
 
-    // ── CREATE ──────────────────────────────────────────
-
-    public Book addBook(Book book) {
-        return bookRepository.save(book);
+    public BookService(BookRepository bookRepository,
+                       ReviewRepository reviewRepository,
+                       BookJdbcDao bookJdbcDao) {
+        this.bookRepository = bookRepository;
+        this.reviewRepository = reviewRepository;
+        this.bookJdbcDao = bookJdbcDao;
     }
 
-    // ── READ ────────────────────────────────────────────
+    public Book addBook(Book book) {
+        return bookJdbcDao.insert(book);
+    }
 
     public Optional<Book> findById(Long id) {
-        return bookRepository.findById(id);
+        return bookJdbcDao.findById(id);
     }
 
     public Optional<Book> findByIsbn(String isbn) {
         return bookRepository.findByIsbn(isbn);
     }
 
-    /** Get all books with pagination */
     public Page<Book> getAllBooks(int page, int size, String sortBy) {
-        Sort sort = switch (sortBy) {
-            case "price_asc"  -> Sort.by("price").ascending();
-            case "price_desc" -> Sort.by("price").descending();
-            case "rating"     -> Sort.by("rating").descending();
-            case "newest"     -> Sort.by("createdAt").descending();
-            case "bestseller" -> Sort.by("soldCount").descending();
-            default           -> Sort.by("title").ascending();
-        };
-        Pageable pageable = PageRequest.of(page, size, sort);
-        return bookRepository.findByActiveTrueAndStockQuantityGreaterThan(0, pageable);
+        return bookJdbcDao.findAllActive(page, size, sortBy);
     }
 
-    /** Search books by keyword */
     public Page<Book> searchBooks(String query, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        return bookRepository.searchBooks(query, pageable);
+        return bookJdbcDao.search(query, page, size);
     }
 
-    /** Filter books by multiple criteria */
     public Page<Book> filterBooks(String genre, BigDecimal minPrice,
-                                   BigDecimal maxPrice, Double minRating,
-                                   int page, int size, String sortBy) {
-        Sort sort = switch (sortBy) {
-            case "price_asc"  -> Sort.by("price").ascending();
-            case "price_desc" -> Sort.by("price").descending();
-            case "rating"     -> Sort.by("rating").descending();
-            default           -> Sort.by("soldCount").descending();
-        };
-        Pageable pageable = PageRequest.of(page, size, sort);
-        return bookRepository.findWithFilters(genre, minPrice, maxPrice, minRating, pageable);
+                                  BigDecimal maxPrice, Double minRating,
+                                  Boolean inStockOnly, Boolean onSaleOnly,
+                                  int page, int size, String sortBy) {
+        return bookJdbcDao.filter(genre, minPrice, maxPrice, minRating, inStockOnly, onSaleOnly, page, size, sortBy);
     }
 
-    public List<Book> getFeaturedBooks()   { return bookRepository.findByFeaturedTrueAndActiveTrue(); }
-    public List<Book> getNewArrivals()     { return bookRepository.findByNewArrivalTrueAndActiveTrueOrderByCreatedAtDesc(); }
-    public List<Book> getBestSellers()     { return bookRepository.findByBestSellerTrueAndActiveTrueOrderBySoldCountDesc(); }
-    public List<Book> getTopRatedBooks()   { return bookRepository.findTop8ByActiveTrueOrderByRatingDesc(); }
-    public List<String> getAllGenres()     { return bookRepository.findAllGenres(); }
+    public List<Book> getFeaturedBooks() {
+        return bookRepository.findByFeaturedTrueAndActiveTrue();
+    }
 
-    // ── UPDATE ──────────────────────────────────────────
+    public List<Book> getNewArrivals() {
+        return bookRepository.findByNewArrivalTrueAndActiveTrueOrderByCreatedAtDesc();
+    }
+
+    public List<Book> getBestSellers() {
+        return bookRepository.findByBestSellerTrueAndActiveTrueOrderBySoldCountDesc();
+    }
+
+    public List<Book> getTopRatedBooks() {
+        return bookRepository.findTop8ByActiveTrueOrderByRatingDesc();
+    }
+
+    public List<String> getAllGenres() {
+        return bookJdbcDao.findAllGenres();
+    }
 
     public Book updateBook(Book book) {
-        return bookRepository.save(book);
+        return bookJdbcDao.update(book);
     }
 
-    /** Update the book's average rating after a new review */
     public void updateBookRating(Long bookId) {
         Book book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new RuntimeException("Book not found"));
@@ -100,7 +94,6 @@ public class BookService {
         bookRepository.save(book);
     }
 
-    /** Reduce stock after order placed */
     public void reduceStock(Long bookId, int quantity) {
         Book book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new RuntimeException("Book not found: " + bookId));
@@ -112,18 +105,11 @@ public class BookService {
         bookRepository.save(book);
     }
 
-    // ── DELETE ──────────────────────────────────────────
-
-    /** Soft delete — just mark as inactive */
     public void deleteBook(Long id) {
-        bookRepository.findById(id).ifPresent(book -> {
-            book.setActive(false);
-            bookRepository.save(book);
-        });
+        bookJdbcDao.softDelete(id);
     }
 
     public long getTotalBookCount() {
-        return bookRepository.countByGenreAndActiveTrue(null) > 0
-               ? bookRepository.count() : 0;
+        return bookRepository.count();
     }
 }

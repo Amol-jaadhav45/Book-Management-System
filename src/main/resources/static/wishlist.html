@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>♡ Wishlist — BookStore DBMS</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/" class="navbar-brand"><div class="brand-icon">📚</div>Book<span>Store</span></a>
+    <div class="navbar-search"><span class="search-icon">🔍</span><input type="text" id="navbar-search" placeholder="Search books..." /></div>
+    <nav class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/shop.html" class="nav-link">📖 Shop</a>
+      <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
+      <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
+      <a href="/cart.html" class="nav-link">🛒 Cart <span class="badge cart-badge">0</span></a>
+      <a href="/wishlist.html" class="nav-link active">♡ Wishlist <span class="badge wishlist-badge">0</span></a>
+      <a href="/login.html" class="nav-link" id="nav-login">🔐 Login</a>
+      <div class="nav-link" id="nav-user" style="display:none; cursor:pointer; position:relative">
+        👤 <span id="nav-user-name">User</span>
+        <div class="user-dropdown" id="user-dropdown">
+          <a href="/profile.html">👤 My Profile</a>
+          <a href="/orders.html">📦 My Orders</a>
+          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
+          <a href="/dbms-console.html">🗄️ DBMS Console</a>
+          <hr style="border-color:var(--border-light);margin:4px 0" />
+          <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
+        </div>
+      </div>
+    </nav>
+  </div>
+</nav>
+
+<div class="page-banner">
+  <div class="container page-banner-inner">
+    <div>
+      <h1>♡ My Wishlist</h1>
+      <p>Saved books synced with the MySQL user_wishlist table</p>
+    </div>
+    <a href="/shop.html" class="btn btn-outline">Browse Catalog</a>
+  </div>
+</div>
+
+<div class="container" style="padding-top:var(--space-2xl);padding-bottom:var(--space-3xl)">
+  <div class="books-grid" id="wishlist-grid"></div>
+</div>
+
+<div class="toast-container"></div>
+<script src="/js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', loadWishlistPage);
+
+async function loadWishlistPage() {
+  const grid = document.getElementById('wishlist-grid');
+  renderSkeletons(grid, 4);
+  try {
+    let books = [];
+    try {
+      const data = await apiFetch(API.wishlist);
+      books = data.books || [];
+    } catch {
+      const ids = getWishlist();
+      const loaded = await Promise.all(ids.map(id => apiFetch(`${API.books}/${id}`).catch(() => null)));
+      books = loaded.filter(Boolean);
+    }
+
+    if (!books.length) {
+      grid.innerHTML = `
+        <div class="panel" style="grid-column:1/-1;text-align:center;padding:var(--space-3xl)">
+          <div style="font-size:3.5rem;margin-bottom:var(--space-md)">♡</div>
+          <h3>Your wishlist is empty</h3>
+          <p style="color:var(--text-muted);margin:var(--space-sm) 0 var(--space-lg)">Tap the heart icon on any book to save it here.</p>
+          <a href="/shop.html" class="btn btn-primary">📖 Discover Books</a>
+        </div>
+      `;
+      return;
+    }
+    grid.innerHTML = books.map(buildBookCard).join('');
+  } catch (e) {
+    grid.innerHTML = `<p style="color:var(--danger)">${escapeHtml(e.message)}</p>`;
+  }
+}
+</script>
+</body>
+</html>

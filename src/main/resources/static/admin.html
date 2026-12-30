@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>⚙️ Admin CRUD Console — BookStore DBMS</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/" class="navbar-brand"><div class="brand-icon">📚</div>Book<span>Store</span></a>
+    <div class="navbar-search"><span class="search-icon">🔍</span><input type="text" id="navbar-search" placeholder="Search books..." /></div>
+    <nav class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/shop.html" class="nav-link">📖 Shop</a>
+      <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
+      <a href="/admin.html" class="nav-link active">⚙️ Admin</a>
+      <a href="/cart.html" class="nav-link">🛒 Cart <span class="badge cart-badge">0</span></a>
+      <a href="/login.html" class="nav-link" id="nav-login">🔐 Login</a>
+      <div class="nav-link" id="nav-user" style="display:none; cursor:pointer; position:relative">
+        👤 <span id="nav-user-name">User</span>
+        <div class="user-dropdown" id="user-dropdown">
+          <a href="/profile.html">👤 My Profile</a>
+          <a href="/orders.html">📦 My Orders</a>
+          <a href="/admin.html">⚙️ Admin CRUD</a>
+          <a href="/dbms-console.html">🗄️ DBMS Console</a>
+          <hr style="border-color:var(--border-light);margin:4px 0" />
+          <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
+        </div>
+      </div>
+    </nav>
+  </div>
+</nav>
+
+<div class="page-banner">
+  <div class="container page-banner-inner">
+    <div>
+      <h1>⚙️ Admin Inventory & Order CRUD</h1>
+      <p>Execute Create, Update, Delete & Stored Procedure Restock via Java JDBC or Python ODBC</p>
+    </div>
+    <div style="display:flex;gap:var(--space-md);align-items:center;flex-wrap:wrap">
+      <div class="engine-toggle">
+        <button id="adm-eng-java" class="active" onclick="setAdminEngine('java')">☕ Java JDBC</button>
+        <button id="adm-eng-py" onclick="setAdminEngine('python')">🐍 Python ODBC</button>
+      </div>
+      <button class="btn btn-primary" onclick="openBookModal()">+ Add Book</button>
+    </div>
+  </div>
+</div>
+
+<div class="container" style="padding-top:var(--space-2xl);padding-bottom:var(--space-3xl)">
+  <div id="admin-auth-banner" class="panel" style="display:none;margin-bottom:var(--space-xl);border-color:rgba(245,158,11,0.4)">
+    <strong>Admin Sign-In Required:</strong> Please sign in as <code>admin@bookstore.com</code> / <code>admin123</code> on <a href="/login.html">Login</a> to perform Admin CRUD mutations.
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchAdminTab('books', this)">📚 Books Inventory</button>
+    <button class="tab-btn" onclick="switchAdminTab('orders', this)">📦 All Orders (vw_order_details)</button>
+  </div>
+
+  <div id="tab-books" class="panel">
+    <div class="panel-header">
+      <h3 class="panel-title">Catalog Management</h3>
+      <span class="tag" id="admin-engine-tag">Active Protocol: JAVA JDBC</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th><th>Title & Author</th><th>Genre</th><th>Price</th><th>Stock</th><th>Sold</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="admin-books-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-orders" class="panel" style="display:none">
+    <div class="panel-header">
+      <h3 class="panel-title">Orders Management</h3>
+      <button class="btn btn-outline btn-sm" onclick="loadAdminOrders()">↻ Refresh</button>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Order #</th><th>Customer</th><th>Units</th><th>Total</th><th>Payment</th><th>Status</th><th>Update Status</th>
+          </tr>
+        </thead>
+        <tbody id="admin-orders-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Book Add/Edit Modal -->
+<div class="modal-overlay" id="book-modal">
+  <div class="modal" style="max-width:620px;max-height:90vh;overflow-y:auto">
+    <div class="panel-header">
+      <h3 class="panel-title" id="modal-title">Add New Book</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeBookModal()">✕</button>
+    </div>
+    <form id="book-form" onsubmit="saveBook(event)">
+      <input type="hidden" id="f-id" />
+      <div class="split-2">
+        <div class="form-group"><label class="form-label">Title</label><input id="f-title" class="form-input" required /></div>
+        <div class="form-group"><label class="form-label">Author</label><input id="f-author" class="form-input" required /></div>
+      </div>
+      <div class="split-2">
+        <div class="form-group"><label class="form-label">ISBN</label><input id="f-isbn" class="form-input" /></div>
+        <div class="form-group"><label class="form-label">Genre</label><input id="f-genre" class="form-input" placeholder="Technology, Fiction..." required /></div>
+      </div>
+      <div class="split-2">
+        <div class="form-group"><label class="form-label">Price (₹)</label><input id="f-price" type="number" step="0.01" class="form-input" required /></div>
+        <div class="form-group"><label class="form-label">Discounted Price (₹)</label><input id="f-disc" type="number" step="0.01" class="form-input" /></div>
+      </div>
+      <div class="split-2">
+        <div class="form-group"><label class="form-label">Stock Quantity</label><input id="f-stock" type="number" class="form-input" value="50" required /></div>
+        <div class="form-group"><label class="form-label">Publisher</label><input id="f-pub" class="form-input" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Cover Image URL</label><input id="f-cover" class="form-input" /></div>
+      <div class="form-group"><label class="form-label">Description</label><textarea id="f-desc" class="form-input" rows="3"></textarea></div>
+      <div style="display:flex;gap:16px;margin-bottom:var(--space-lg);font-size:.88rem">
+        <label><input type="checkbox" id="f-feat" /> Featured</label>
+        <label><input type="checkbox" id="f-best" /> Bestseller</label>
+        <label><input type="checkbox" id="f-new" /> New Arrival</label>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:var(--space-sm)">
+        <button type="button" class="btn btn-ghost" onclick="closeBookModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">💾 Save Book</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast-container"></div>
+<script src="/js/app.js"></script>
+<script>
+let adminEngine = 'java';
+let cachedBooks = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const me = await apiFetch(API.me);
+    if (me.role !== 'ROLE_ADMIN') {
+      document.getElementById('admin-auth-banner').style.display = 'block';
+    }
+  } catch {
+    document.getElementById('admin-auth-banner').style.display = 'block';
+  }
+  loadAdminBooks();
+});
+
+function setAdminEngine(eng) {
+  adminEngine = eng;
+  document.getElementById('adm-eng-java').classList.toggle('active', eng === 'java');
+  document.getElementById('adm-eng-py').classList.toggle('active', eng === 'python');
+  document.getElementById('admin-engine-tag').textContent = `Active Protocol: ${eng === 'java' ? 'JAVA JDBC' : 'PYTHON ODBC'}`;
+  loadAdminBooks();
+}
+
+function switchAdminTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-books').style.display = tab === 'books' ? 'block' : 'none';
+  document.getElementById('tab-orders').style.display = tab === 'orders' ? 'block' : 'none';
+  if (tab === 'orders') loadAdminOrders();
+}
+
+async function loadAdminBooks() {
+  const tbody = document.getElementById('admin-books-body');
+  try {
+    const url = adminEngine === 'python' ? `${API.pyBooks}?size=100&sort=bestseller` : `${API.books}?size=100&sort=bestseller`;
+    const data = await apiFetch(url);
+    cachedBooks = data.books || [];
+    tbody.innerHTML = cachedBooks.map(b => `
+      <tr>
+        <td>#${b.id}</td>
+        <td><strong>${escapeHtml(b.title)}</strong><div style="font-size:.78rem;color:var(--text-muted)">${escapeHtml(b.author)}</div></td>
+        <td><span class="tag">${escapeHtml(b.genre || 'General')}</span></td>
+        <td>${formatPrice(b.discountedPrice || b.price)}</td>
+        <td><span class="status-pill ${b.stockQuantity <= 20 ? 'status-warn' : 'status-ok'}">${b.stockQuantity}</span></td>
+        <td>${b.soldCount || 0}</td>
+        <td>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-outline btn-sm" onclick="restockBook(${b.id})">+10 Stock (SP)</button>
+            <button class="btn btn-ghost btn-sm" onclick="editBook(${b.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteBook(${b.id})">Delete</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="7" style="color:var(--danger)">${escapeHtml(e.message)}</td></tr>`;
+  }
+}
+
+async function restockBook(id) {
+  try {
+    const url = adminEngine === 'python' ? API.pyDbmsRestock : API.dbmsJdbcRestock;
+    const res = await apiFetch(url, { method: 'POST', body: JSON.stringify({ bookId: id, quantity: 10 }) });
+    showToast(`Restocked via Stored Procedure! New stock: ${res.stockQuantity ?? res.stock_quantity}`, 'success');
+    loadAdminBooks();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function openBookModal(book = null) {
+  document.getElementById('modal-title').textContent = book ? `Edit Book #${book.id}` : 'Add New Book';
+  document.getElementById('f-id').value = book?.id || '';
+  document.getElementById('f-title').value = book?.title || '';
+  document.getElementById('f-author').value = book?.author || '';
+  document.getElementById('f-isbn').value = book?.isbn || '';
+  document.getElementById('f-genre').value = book?.genre || '';
+  document.getElementById('f-price').value = book?.price || '';
+  document.getElementById('f-disc').value = book?.discountedPrice || '';
+  document.getElementById('f-stock').value = book?.stockQuantity ?? 50;
+  document.getElementById('f-pub').value = book?.publisher || '';
+  document.getElementById('f-cover').value = book?.coverImageUrl || '';
+  document.getElementById('f-desc').value = book?.description || '';
+  document.getElementById('f-feat').checked = Boolean(book?.featured);
+  document.getElementById('f-best').checked = Boolean(book?.bestSeller);
+  document.getElementById('f-new').checked = Boolean(book?.newArrival);
+  document.getElementById('book-modal').classList.add('open');
+}
+
+function closeBookModal() {
+  document.getElementById('book-modal').classList.remove('open');
+}
+
+function editBook(id) {
+  const b = cachedBooks.find(x => x.id === id);
+  if (b) openBookModal(b);
+}
+
+async function saveBook(e) {
+  e.preventDefault();
+  const id = document.getElementById('f-id').value;
+  const payload = {
+    title: document.getElementById('f-title').value,
+    author: document.getElementById('f-author').value,
+    isbn: document.getElementById('f-isbn').value || null,
+    genre: document.getElementById('f-genre').value,
+    price: Number(document.getElementById('f-price').value),
+    discountedPrice: document.getElementById('f-disc').value ? Number(document.getElementById('f-disc').value) : null,
+    stockQuantity: Number(document.getElementById('f-stock').value),
+    publisher: document.getElementById('f-pub').value || null,
+    coverImageUrl: document.getElementById('f-cover').value || null,
+    description: document.getElementById('f-desc').value || null,
+    featured: document.getElementById('f-feat').checked,
+    bestSeller: document.getElementById('f-best').checked,
+    newArrival: document.getElementById('f-new').checked,
+    active: true,
+  };
+
+  try {
+    const base = adminEngine === 'python' ? API.pyBooks : API.adminBooks;
+    const url = id ? `${base}/${id}` : base;
+    await apiFetch(url, { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+    showToast(`Book ${id ? 'updated' : 'created'} via ${adminEngine === 'python' ? 'Python ODBC' : 'Java JDBC'}!`, 'success');
+    closeBookModal();
+    loadAdminBooks();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function deleteBook(id) {
+  if (!confirm('Soft-delete this book?')) return;
+  try {
+    const base = adminEngine === 'python' ? API.pyBooks : API.adminBooks;
+    await apiFetch(`${base}/${id}`, { method: 'DELETE' });
+    showToast('Book soft-deleted!', 'info');
+    loadAdminBooks();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function loadAdminOrders() {
+  const tbody = document.getElementById('admin-orders-body');
+  try {
+    const data = await apiFetch(API.adminOrders);
+    const rows = data.rows || [];
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td><strong>${escapeHtml(r.order_number)}</strong></td>
+        <td>${escapeHtml(r.customer_name)}<div style="font-size:.76rem;color:var(--text-muted)">${escapeHtml(r.customer_email)}</div></td>
+        <td>${r.total_units}</td>
+        <td><strong>${formatPrice(r.total_amount)}</strong></td>
+        <td>${escapeHtml(r.payment_method || '')} (${escapeHtml(r.payment_status || '')})</td>
+        <td><span class="status-pill status-info">${escapeHtml(r.status)}</span></td>
+        <td>
+          <select class="form-input" style="padding:6px 28px 6px 10px;width:auto" onchange="updateOrderStatus(${r.order_id}, this.value)">
+            ${['PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED'].map(s => `<option value="${s}" ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="7" style="color:var(--danger)">${escapeHtml(e.message)}</td></tr>`;
+  }
+}
+
+async function updateOrderStatus(orderId, status) {
+  try {
+    const url = adminEngine === 'python' ? `${API.pyOrders}/${orderId}/status` : `${API.adminOrders}/${orderId}/status`;
+    await apiFetch(url, { method: 'PUT', body: JSON.stringify({ status }) });
+    showToast(`Order status updated to ${status}`, 'success');
+    loadAdminOrders();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+</script>
+</body>
+</html>

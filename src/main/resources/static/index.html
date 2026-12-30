@@ -26,6 +26,8 @@
     <nav class="navbar-nav">
       <a href="/" class="nav-link active">🏠 Home</a>
       <a href="/shop.html" class="nav-link">📖 Shop</a>
+      <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
+      <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
       <a href="/cart.html" class="nav-link">
         🛒 Cart
         <span class="badge cart-badge">0</span>
@@ -37,16 +39,13 @@
       <a href="/login.html" class="nav-link" id="nav-login">🔐 Login</a>
       <div class="nav-link" id="nav-user" style="display:none; cursor:pointer; position:relative">
         👤 <span id="nav-user-name">User</span>
-        <div class="user-dropdown" id="user-dropdown" style="
-          display:none; position:absolute; top:100%; right:0;
-          background:var(--bg-card); border:1px solid var(--border-light);
-          border-radius:var(--radius-md); min-width:180px; padding:8px;
-          box-shadow:var(--shadow-md); z-index:100;
-        ">
-          <a href="/profile.html" style="display:block;padding:10px 14px;color:var(--text-muted);border-radius:var(--radius-sm);font-size:.9rem;">👤 My Profile</a>
-          <a href="/orders.html" style="display:block;padding:10px 14px;color:var(--text-muted);border-radius:var(--radius-sm);font-size:.9rem;">📦 My Orders</a>
+        <div class="user-dropdown" id="user-dropdown">
+          <a href="/profile.html">👤 My Profile</a>
+          <a href="/orders.html">📦 My Orders</a>
+          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
+          <a href="/dbms-console.html">🗄️ DBMS Console</a>
           <hr style="border-color:var(--border-light);margin:4px 0" />
-          <a onclick="logout()" style="display:block;padding:10px 14px;color:var(--danger);border-radius:var(--radius-sm);font-size:.9rem;cursor:pointer;">🚪 Logout</a>
+          <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
         </div>
       </div>
     </nav>

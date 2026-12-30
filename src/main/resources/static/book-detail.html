@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>📖 Book Details — BookStore DBMS</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .detail-grid { display: grid; grid-template-columns: 360px 1fr; gap: var(--space-2xl); margin-top: var(--space-2xl); }
+    .detail-cover { border-radius: var(--radius-xl); overflow: hidden; border: 1px solid var(--border-light); background: var(--bg-card); box-shadow: var(--shadow-lg); aspect-ratio: 3/4; }
+    .detail-cover img { width: 100%; height: 100%; object-fit: cover; }
+    .spec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-md); margin: var(--space-xl) 0; }
+    .spec-box { background: rgba(255,255,255,0.04); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: var(--space-md); }
+    .spec-label { font-size: .74rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+    .spec-val { font-weight: 700; margin-top: 4px; font-size: .95rem; }
+    .review-card { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: var(--space-lg); margin-bottom: var(--space-md); }
+    @media(max-width: 900px) { .detail-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/" class="navbar-brand"><div class="brand-icon">📚</div>Book<span>Store</span></a>
+    <div class="navbar-search"><span class="search-icon">🔍</span><input type="text" id="navbar-search" placeholder="Search books, authors..." /></div>
+    <nav class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/shop.html" class="nav-link active">📖 Shop</a>
+      <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
+      <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
+      <a href="/cart.html" class="nav-link">🛒 Cart <span class="badge cart-badge">0</span></a>
+      <a href="/wishlist.html" class="nav-link">♡ Wishlist <span class="badge wishlist-badge">0</span></a>
+      <a href="/login.html" class="nav-link" id="nav-login">🔐 Login</a>
+      <div class="nav-link" id="nav-user" style="display:none; cursor:pointer; position:relative">
+        👤 <span id="nav-user-name">User</span>
+        <div class="user-dropdown" id="user-dropdown">
+          <a href="/profile.html">👤 My Profile</a>
+          <a href="/orders.html">📦 My Orders</a>
+          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
+          <a href="/dbms-console.html">🗄️ DBMS Console</a>
+          <hr style="border-color:var(--border-light);margin:4px 0" />
+          <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
+        </div>
+      </div>
+    </nav>
+  </div>
+</nav>
+
+<div class="page-banner">
+  <div class="container page-banner-inner">
+    <div>
+      <a href="/shop.html" style="font-size:.86rem;color:var(--primary-light)">← Back to Catalog</a>
+      <h1 id="banner-title">Loading Book...</h1>
+    </div>
+    <span class="status-pill status-info">Loaded via Java JDBC DAO</span>
+  </div>
+</div>
+
+<div class="container" style="padding-bottom:var(--space-3xl)">
+  <div id="book-detail-root">
+    <div class="spinner"></div>
+  </div>
+
+  <div style="margin-top:var(--space-3xl)" id="reviews-section" hidden>
+    <div class="split-2">
+      <div class="panel">
+        <div class="panel-header">
+          <h3 class="panel-title">⭐ Customer Reviews</h3>
+          <span class="tag" id="review-count-tag">0 reviews</span>
+        </div>
+        <div id="reviews-list"></div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title" style="margin-bottom:var(--space-lg)">✍️ Write a Review</h3>
+        <form onsubmit="submitReview(event)">
+          <div class="form-group">
+            <label class="form-label">Rating</label>
+            <select id="rev-rating" class="form-input">
+              <option value="5">★★★★★ (5 - Excellent)</option>
+              <option value="4">★★★★☆ (4 - Very Good)</option>
+              <option value="3">★★★☆☆ (3 - Good)</option>
+              <option value="2">★★☆☆☆ (2 - Fair)</option>
+              <option value="1">★☆☆☆☆ (1 - Poor)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Headline</label>
+            <input type="text" id="rev-title" class="form-input" placeholder="Sum up your thoughts" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Review</label>
+            <textarea id="rev-comment" class="form-input" rows="4" placeholder="What did you like or learn?" required></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Submit Review</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container"></div>
+<script src="/js/app.js"></script>
+<script>
+const bookId = new URLSearchParams(window.location.search).get('id');
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (!bookId) {
+    document.getElementById('book-detail-root').innerHTML = `<div class="panel" style="margin-top:var(--space-xl)">Missing book ID. <a href="/shop.html">Browse Shop</a></div>`;
+    return;
+  }
+  loadBookDetail();
+  loadReviews();
+});
+
+async function loadBookDetail() {
+  const root = document.getElementById('book-detail-root');
+  try {
+    const b = await apiFetch(`${API.books}/${bookId}`);
+    document.getElementById('banner-title').textContent = b.title;
+    const eff = b.discountedPrice || b.price;
+    const discount = b.discountedPrice ? Math.round((1 - b.discountedPrice / b.price) * 100) : 0;
+    const stockBadge = b.stockQuantity > 20
+      ? `<span class="status-pill status-ok">In Stock (${b.stockQuantity})</span>`
+      : b.stockQuantity > 0
+      ? `<span class="status-pill status-warn">Low Stock (${b.stockQuantity} left)</span>`
+      : `<span class="status-pill status-err">Out of Stock</span>`;
+
+    root.innerHTML = `
+      <div class="detail-grid">
+        <div class="detail-cover">
+          <img src="${b.coverImageUrl || ''}" alt="${escapeHtml(b.title)}"
+            onerror="this.src='https://via.placeholder.com/360x480/1E1E2E/7C3AED?text=Book'" />
+        </div>
+        <div class="panel">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:var(--space-md);flex-wrap:wrap">
+            <span class="tag">${escapeHtml(b.genre || 'General')}</span>
+            ${stockBadge}
+            ${b.bestSeller ? '<span class="tag">🏆 Bestseller</span>' : ''}
+            ${b.newArrival ? '<span class="tag">✨ New Arrival</span>' : ''}
+          </div>
+          <h2 style="font-family:var(--font-display);font-size:2rem;margin-bottom:6px">${escapeHtml(b.title)}</h2>
+          <p style="color:var(--text-muted);margin-bottom:var(--space-md)">by <strong style="color:var(--text-primary)">${escapeHtml(b.author)}</strong></p>
+
+          <div class="book-rating" style="margin-bottom:var(--space-lg)">
+            ${renderStars(b.rating)}
+            <span style="font-weight:700">${(b.rating || 0).toFixed(1)}</span>
+            <span class="rating-count">(${(b.reviewCount || 0).toLocaleString()} reviews • ${(b.soldCount || 0).toLocaleString()} sold)</span>
+          </div>
+
+          <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:var(--space-xl)">
+            <span style="font-size:2.1rem;font-weight:800;color:var(--primary-light)">${formatPrice(eff)}</span>
+            ${b.discountedPrice ? `<span class="price-original" style="font-size:1.1rem">${formatPrice(b.price)}</span><span class="price-discount">${discount}% OFF</span>` : ''}
+          </div>
+
+          <p style="color:var(--text-muted);line-height:1.8;margin-bottom:var(--space-xl)">${escapeHtml(b.description || 'No description provided.')}</p>
+
+          <div style="display:flex;gap:var(--space-md);align-items:center;flex-wrap:wrap;margin-bottom:var(--space-xl)">
+            <input type="number" id="buy-qty" class="form-input" value="1" min="1" max="${Math.max(1, b.stockQuantity)}" style="width:90px" />
+            <button class="btn btn-primary btn-lg" onclick="addDetailToCart(${b.id})" ${b.stockQuantity <= 0 ? 'disabled' : ''}>🛒 Add to Cart</button>
+            <button class="btn btn-outline" onclick="toggleWishlist(${b.id}, this)">${isInWishlist(b.id) ? '♥ Wishlisted' : '♡ Save to Wishlist'}</button>
+          </div>
+
+          <div class="spec-grid">
+            <div class="spec-box"><div class="spec-label">ISBN</div><div class="spec-val">${escapeHtml(b.isbn || 'N/A')}</div></div>
+            <div class="spec-box"><div class="spec-label">Publisher</div><div class="spec-val">${escapeHtml(b.publisher || 'N/A')}</div></div>
+            <div class="spec-box"><div class="spec-label">Pages</div><div class="spec-val">${b.pages || 'N/A'}</div></div>
+            <div class="spec-box"><div class="spec-label">Language</div><div class="spec-val">${escapeHtml(b.language || 'English')}</div></div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('reviews-section').hidden = false;
+  } catch (e) {
+    root.innerHTML = `<div class="panel" style="margin-top:var(--space-xl);color:var(--danger)">Failed to load book: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function addDetailToCart(id) {
+  const qty = parseInt(document.getElementById('buy-qty')?.value || '1', 10);
+  addToCart(id, qty);
+}
+
+async function loadReviews() {
+  try {
+    const data = await apiFetch(`${API.books}/${bookId}/reviews`);
+    const list = document.getElementById('reviews-list');
+    document.getElementById('review-count-tag').textContent = `${data.totalElements || 0} reviews`;
+    const reviews = data.reviews || [];
+    if (!reviews.length) {
+      list.innerHTML = `<p style="color:var(--text-muted)">No reviews yet. Be the first to review!</p>`;
+      return;
+    }
+    list.innerHTML = reviews.map(r => `
+      <div class="review-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <strong>${escapeHtml(r.title)}</strong>
+          <span>${renderStars(r.rating)}</span>
+        </div>
+        <p style="color:var(--text-muted);font-size:.9rem;margin-bottom:8px">${escapeHtml(r.comment || '')}</p>
+        <div style="font-size:.78rem;color:var(--text-dim)">By ${escapeHtml(r.authorName || 'Customer')} • ${formatDate(r.createdAt)}</div>
+      </div>
+    `).join('');
+  } catch {}
+}
+
+async function submitReview(e) {
+  e.preventDefault();
+  try {
+    await apiFetch(`${API.books}/${bookId}/reviews`, {
+      method: 'POST',
+      body: JSON.stringify({
+        rating: Number(document.getElementById('rev-rating').value),
+        title: document.getElementById('rev-title').value,
+        comment: document.getElementById('rev-comment').value,
+      })
+    });
+    showToast('Review submitted & MySQL rating updated!', 'success');
+    document.getElementById('rev-title').value = '';
+    document.getElementById('rev-comment').value = '';
+    loadReviews();
+    loadBookDetail();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+</script>
+</body>
+</html>

@@ -1,35 +1,39 @@
 package com.bookstore.service;
 
+import com.bookstore.model.Book;
 import com.bookstore.model.User;
 import com.bookstore.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
- * 👤 UserService
- * Handles user registration, profile update, wishlist management.
+ * UserService
+ * Handles user registration, profile updates, password changes, and DB-backed wishlist.
  */
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    /** Register a new customer */
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
     public User register(User user) {
         if (userRepository.existsByEmail(user.getEmail())) {
             throw new RuntimeException("Email already registered: " + user.getEmail());
         }
-        // Hash the password before saving (never store plain text!)
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         user.setRole("ROLE_USER");
         user.setActive(true);
+        user.setEmailVerified(true);
         return userRepository.save(user);
     }
 
@@ -45,7 +49,6 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    /** Change password after verifying old password */
     public void changePassword(Long userId, String oldPassword, String newPassword) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -56,8 +59,7 @@ public class UserService {
         userRepository.save(user);
     }
 
-    /** Toggle a book in/out of wishlist */
-    public boolean toggleWishlist(Long userId, com.bookstore.model.Book book) {
+    public boolean toggleWishlist(Long userId, Book book) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         boolean alreadyWishlisted = user.getWishlist().stream()
@@ -68,7 +70,13 @@ public class UserService {
             user.getWishlist().add(book);
         }
         userRepository.save(user);
-        return !alreadyWishlisted; // returns true if ADDED, false if REMOVED
+        return !alreadyWishlisted;
+    }
+
+    public List<Book> getWishlist(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        return List.copyOf(user.getWishlist());
     }
 
     public long getTotalUsers() {

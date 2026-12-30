@@ -1,0 +1,17 @@
+[project]
+name = "bookstore-odbc-api"
+version = "1.0.0"
+description = "Python Flask REST API for BookStore DBMS connected to MySQL via ODBC (pyodbc)"
+requires-python = ">=3.10"
+dependencies = [
+    "Flask>=3.1.0",
+    "flask-cors>=6.0.0",
+    "pyodbc>=5.0.0",
+    "bcrypt>=4.1.0",
+    "python-dotenv>=1.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v"

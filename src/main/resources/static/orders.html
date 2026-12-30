@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>📦 My Orders — BookStore DBMS</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/" class="navbar-brand"><div class="brand-icon">📚</div>Book<span>Store</span></a>
+    <div class="navbar-search"><span class="search-icon">🔍</span><input type="text" id="navbar-search" placeholder="Search books..." /></div>
+    <nav class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/shop.html" class="nav-link">📖 Shop</a>
+      <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
+      <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
+      <a href="/cart.html" class="nav-link">🛒 Cart <span class="badge cart-badge">0</span></a>
+      <a href="/wishlist.html" class="nav-link">♡ Wishlist <span class="badge wishlist-badge">0</span></a>
+      <a href="/login.html" class="nav-link" id="nav-login">🔐 Login</a>
+      <div class="nav-link active" id="nav-user" style="display:none; cursor:pointer; position:relative">
+        👤 <span id="nav-user-name">User</span>
+        <div class="user-dropdown" id="user-dropdown">
+          <a href="/profile.html">👤 My Profile</a>
+          <a href="/orders.html">📦 My Orders</a>
+          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
+          <a href="/dbms-console.html">🗄️ DBMS Console</a>
+          <hr style="border-color:var(--border-light);margin:4px 0" />
+          <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
+        </div>
+      </div>
+    </nav>
+  </div>
+</nav>
+
+<div class="page-banner">
+  <div class="container page-banner-inner">
+    <div>
+      <h1>📦 My Orders</h1>
+      <p>View orders placed through ACID JDBC / ODBC transactions</p>
+    </div>
+    <div class="engine-toggle">
+      <button id="ord-eng-java" class="active" onclick="switchOrderEngine('java')">☕ Java JDBC</button>
+      <button id="ord-eng-py" onclick="switchOrderEngine('python')">🐍 Python ODBC</button>
+    </div>
+  </div>
+</div>
+
+<div class="container" style="padding-top:var(--space-2xl);padding-bottom:var(--space-3xl)">
+  <div id="orders-container">
+    <div class="spinner"></div>
+  </div>
+</div>
+
+<div class="toast-container"></div>
+<script src="/js/app.js"></script>
+<script>
+let orderEngine = 'java';
+document.addEventListener('DOMContentLoaded', loadMyOrders);
+
+function switchOrderEngine(eng) {
+  orderEngine = eng;
+  document.getElementById('ord-eng-java').classList.toggle('active', eng === 'java');
+  document.getElementById('ord-eng-py').classList.toggle('active', eng === 'python');
+  loadMyOrders();
+}
+
+async function loadMyOrders() {
+  const container = document.getElementById('orders-container');
+  container.innerHTML = `<div class="spinner"></div>`;
+  try {
+    const url = orderEngine === 'python' ? `${API.pyOrders}/my-orders` : API.myOrders;
+    const data = await apiFetch(url);
+    const orders = data.orders || [];
+    if (!orders.length) {
+      container.innerHTML = `
+        <div class="panel" style="text-align:center;padding:var(--space-3xl)">
+          <div style="font-size:3.5rem;margin-bottom:var(--space-md)">📭</div>
+          <h3>No orders placed yet</h3>
+          <p style="color:var(--text-muted);margin:var(--space-sm) 0 var(--space-lg)">Explore books and place your first order!</p>
+          <a href="/shop.html" class="btn btn-primary">📖 Browse Books</a>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = orders.map(o => {
+      const orderNum = o.orderNumber || o.order_number;
+      const orderedAt = o.orderedAt || o.ordered_at;
+      const totalAmt = o.totalAmount ?? o.total_amount;
+      const status = o.status;
+      const payMethod = o.paymentMethod || o.payment_method || 'N/A';
+      const payStatus = o.paymentStatus || o.payment_status || 'PENDING';
+      const oid = o.id || o.order_id;
+      const itemsHtml = (o.items || []).map(i => `
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-light);font-size:.9rem">
+          <span>${escapeHtml(i.title)} <span style="color:var(--text-muted)">× ${i.quantity}</span></span>
+          <strong>${formatPrice(i.totalPrice)}</strong>
+        </div>
+      `).join('');
+
+      const badgeClass = status === 'DELIVERED' ? 'status-ok' : status === 'CANCELLED' ? 'status-err' : 'status-info';
+      return `
+        <div class="panel" style="margin-bottom:var(--space-lg)">
+          <div class="panel-header">
+            <div>
+              <strong style="font-size:1.05rem">#${escapeHtml(orderNum)}</strong>
+              <div style="font-size:.82rem;color:var(--text-muted)">Placed on ${formatDate(orderedAt)} • ${escapeHtml(payMethod)} (${escapeHtml(payStatus)})</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:var(--space-md)">
+              <span class="status-pill ${badgeClass}">${escapeHtml(status)}</span>
+              <strong style="font-size:1.15rem;color:var(--primary-light)">${formatPrice(totalAmt)}</strong>
+            </div>
+          </div>
+          ${itemsHtml || `<div style="color:var(--text-muted);font-size:.88rem">${o.line_items || 0} line item(s) • ${o.total_units || 0} unit(s)</div>`}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:var(--space-md);flex-wrap:wrap;gap:var(--space-sm)">
+            <span class="tag">Source: ${escapeHtml(data.source || 'JAVA_JDBC')}</span>
+            ${status !== 'CANCELLED' && status !== 'DELIVERED'
+              ? `<button class="btn btn-danger btn-sm" onclick="cancelOrder(${oid})">Cancel Order</button>`
+              : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    container.innerHTML = `
+      <div class="panel" style="text-align:center;padding:var(--space-2xl)">
+        <p style="color:var(--danger);margin-bottom:var(--space-md)">${escapeHtml(err.message)}</p>
+        <a href="/login.html" class="btn btn-primary">🔐 Sign In to View Orders</a>
+      </div>
+    `;
+  }
+}
+
+async function cancelOrder(id) {
+  try {
+    await apiFetch(`${API.orders}/${id}/cancel`, { method: 'PUT' });
+    showToast('Order cancelled', 'info');
+    loadMyOrders();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+</script>
+</body>
+</html>

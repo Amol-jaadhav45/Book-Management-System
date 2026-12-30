@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>👤 My Profile — BookStore DBMS</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a href="/" class="navbar-brand"><div class="brand-icon">📚</div>Book<span>Store</span></a>
+    <div class="navbar-search"><span class="search-icon">🔍</span><input type="text" id="navbar-search" placeholder="Search books..." /></div>
+    <nav class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/shop.html" class="nav-link">📖 Shop</a>
+      <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
+      <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
+      <a href="/cart.html" class="nav-link">🛒 Cart <span class="badge cart-badge">0</span></a>
+      <a href="/wishlist.html" class="nav-link">♡ Wishlist <span class="badge wishlist-badge">0</span></a>
+      <a href="/login.html" class="nav-link" id="nav-login">🔐 Login</a>
+      <div class="nav-link active" id="nav-user" style="display:none; cursor:pointer; position:relative">
+        👤 <span id="nav-user-name">User</span>
+        <div class="user-dropdown" id="user-dropdown">
+          <a href="/profile.html">👤 My Profile</a>
+          <a href="/orders.html">📦 My Orders</a>
+          <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
+          <a href="/dbms-console.html">🗄️ DBMS Console</a>
+          <hr style="border-color:var(--border-light);margin:4px 0" />
+          <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
+        </div>
+      </div>
+    </nav>
+  </div>
+</nav>
+
+<div class="page-banner">
+  <div class="container page-banner-inner">
+    <div>
+      <h1>👤 My Profile</h1>
+      <p>Manage your account details stored in MySQL</p>
+    </div>
+    <a href="/orders.html" class="btn btn-outline">📦 View Orders</a>
+  </div>
+</div>
+
+<div class="container-sm" style="padding-top:var(--space-2xl);padding-bottom:var(--space-3xl)">
+  <div class="panel" id="profile-panel">
+    <div class="spinner"></div>
+  </div>
+</div>
+
+<div class="toast-container"></div>
+<script src="/js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', loadProfile);
+
+async function loadProfile() {
+  const panel = document.getElementById('profile-panel');
+  try {
+    const u = await apiFetch(API.me);
+    panel.innerHTML = `
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">${escapeHtml(u.name)}</h2>
+          <p style="color:var(--text-muted);font-size:.88rem">${escapeHtml(u.email)}</p>
+        </div>
+        <span class="status-pill status-info">${escapeHtml(u.role)}</span>
+      </div>
+      <form onsubmit="saveProfile(event)">
+        <div class="split-2">
+          <div class="form-group">
+            <label class="form-label">First Name</label>
+            <input type="text" id="p-first" class="form-input" value="${escapeHtml(u.firstName || '')}" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Last Name</label>
+            <input type="text" id="p-last" class="form-input" value="${escapeHtml(u.lastName || '')}" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone</label>
+          <input type="text" id="p-phone" class="form-input" value="${escapeHtml(u.phone || '')}" />
+        </div>
+        <div style="display:flex;gap:var(--space-md);flex-wrap:wrap">
+          <button type="submit" class="btn btn-primary">💾 Save Changes</button>
+          <a href="/orders.html" class="btn btn-ghost">📦 Order History</a>
+          ${u.role === 'ROLE_ADMIN' ? '<a href="/admin.html" class="btn btn-secondary">⚙️ Admin Panel</a>' : ''}
+        </div>
+      </form>
+    `;
+  } catch {
+    panel.innerHTML = `
+      <div style="text-align:center;padding:var(--space-xl)">
+        <p style="color:var(--text-muted);margin-bottom:var(--space-md)">Please login to view and edit your profile.</p>
+        <a href="/login.html" class="btn btn-primary">🔐 Login</a>
+      </div>
+    `;
+  }
+}
+
+async function saveProfile(e) {
+  e.preventDefault();
+  try {
+    await apiFetch(API.profile, {
+      method: 'PUT',
+      body: JSON.stringify({
+        firstName: document.getElementById('p-first').value,
+        lastName: document.getElementById('p-last').value,
+        phone: document.getElementById('p-phone').value,
+      })
+    });
+    showToast('Profile updated!', 'success');
+    loadAuthState();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+</script>
+</body>
+</html>

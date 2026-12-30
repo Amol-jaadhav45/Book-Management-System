@@ -149,10 +149,22 @@
             <nav class="navbar-nav">
                 <a href="/" class="nav-link">🏠 Home</a>
                 <a href="/shop.html" class="nav-link">📖 Shop</a>
+                <a href="/dbms-console.html" class="nav-link">🗄️ DBMS Console</a>
+                <a href="/admin.html" class="nav-link nav-admin-only" style="display:none">⚙️ Admin</a>
                 <a href="/cart.html" class="nav-link active">🛒 Cart <span class="badge cart-badge">0</span></a>
                 <a href="/wishlist.html" class="nav-link">♡ Wishlist <span class="badge wishlist-badge">0</span></a>
                 <a href="/login.html" class="nav-link" id="nav-login">🔐 Login</a>
-                <div class="nav-link" id="nav-user" style="display:none">👤 <span id="nav-user-name">User</span></div>
+                <div class="nav-link" id="nav-user" style="display:none; cursor:pointer; position:relative">
+                    👤 <span id="nav-user-name">User</span>
+                    <div class="user-dropdown" id="user-dropdown">
+                        <a href="/profile.html">👤 My Profile</a>
+                        <a href="/orders.html">📦 My Orders</a>
+                        <a href="/admin.html" class="nav-admin-only" style="display:none">⚙️ Admin CRUD</a>
+                        <a href="/dbms-console.html">🗄️ DBMS Console</a>
+                        <hr style="border-color:var(--border-light);margin:4px 0" />
+                        <a onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
+                    </div>
+                </div>
             </nav>
         </div>
     </nav>
@@ -373,26 +385,33 @@
             }
         }
 
-        function applyCoupon() {
+        async function applyCoupon() {
             const code = document.getElementById('coupon-input').value.trim().toUpperCase();
-            const coupons = { WELCOME20: { type: 'pct', val: 20, min: 300, max: 200 }, FLAT100: { type: 'flat', val: 100, min: 500 }, BOOK50: { type: 'flat', val: 50, min: 200 } };
-            const coupon = coupons[code];
             const subtotal = cartData.totalPrice || 0;
+            if (!code) { showToast('Enter a coupon code', 'warning'); return; }
 
-            if (!coupon) { showToast('Invalid coupon code', 'error'); return; }
-            if (subtotal < coupon.min) { showToast(`Minimum order ₹${coupon.min} required`, 'error'); return; }
-
-            appliedDiscount = coupon.type === 'pct'
-                ? Math.min(subtotal * coupon.val / 100, coupon.max || Infinity)
-                : coupon.val;
-
-            showToast(`Coupon ${code} applied! Saved ${formatPrice(appliedDiscount)} 🎉`, 'success');
-            updateSummary();
+            try {
+                const res = await apiFetch(API.validateCoupon, {
+                    method: 'POST',
+                    body: JSON.stringify({ code, subtotal })
+                });
+                if (!res.valid) {
+                    appliedDiscount = 0;
+                    document.getElementById('discount-row').style.display = 'none';
+                    showToast(res.message || 'Invalid coupon', 'error');
+                } else {
+                    appliedDiscount = Number(res.discount) || 0;
+                    showToast(`${res.message} (${res.executedVia})`, 'success');
+                }
+                updateSummary();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
         }
 
         async function placeOrder() {
             const btn = document.getElementById('checkout-btn');
-            btn.textContent = '⏳ Placing Order...';
+            btn.textContent = '⏳ Placing Order (ACID TX)...';
             btn.disabled = true;
 
             try {
@@ -403,8 +422,8 @@
                         couponCode: document.getElementById('coupon-input').value.trim() || null
                     })
                 });
-                showToast(`Order placed! 🎉 Order #${data.orderNumber}`, 'success');
-                setTimeout(() => window.location.href = '/', 2000);
+                showToast(`Order placed via ${data.transactionProtocol}! #${data.orderNumber}`, 'success');
+                setTimeout(() => window.location.href = '/orders.html', 1600);
             } catch (e) {
                 showToast(e.message || 'Order failed. Please try again.', 'error');
             } finally {
